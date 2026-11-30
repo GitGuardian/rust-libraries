@@ -535,10 +535,7 @@ mod tests {
     }
 
     fn request(required_scopes: &[&str]) -> ReadRequest {
-        ReadRequest {
-            required_scopes: required_scopes.iter().map(|scope| (*scope).to_owned()).collect(),
-            ..ReadRequest::default()
-        }
+        ReadRequest::default().with_required_scopes(required_scopes.iter().copied())
     }
 
     /// GIVEN a cleartext token in the file
@@ -911,11 +908,8 @@ mod tests {
         let dir = TempDir::new("credential_store").unwrap();
         let store = store_with(&dir, LOGIN_CLEARTEXT_NO_EXPIRY, None);
         write_record(&dir, &machine_record(Some("mat")));
-        let request = ReadRequest {
-            skip_machine_token: true,
-            explicit_token: Some("explicit".to_owned()),
-            ..request(&["scan"])
-        };
+        let request =
+            request(&["scan"]).with_skip_machine_token(true).with_explicit_token("explicit");
 
         let credential = store.read(&url(SAAS), &request).unwrap();
 
