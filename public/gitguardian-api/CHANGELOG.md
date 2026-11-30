@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.2.0...gitguardian-api-v0.3.0) - 2026-11-30
+
+### Added
+
+- add payload size limit and scan preference defaults to ServerMetadata
+- add ApiError::detail
+- [**breaking**] add match indexes and missing policy break fields
+- add string conversions and missing scopes to ApiTokenScope
+
 ## [0.2.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.1.1...gitguardian-api-v0.2.0) - 2026-11-26
 
 ### Added
