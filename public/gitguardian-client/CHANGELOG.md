@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.2.0...gitguardian-client-v0.3.0) - 2026-11-30
+
+### Added
+
+- allow passing custom headers
+
+### Other
+
+- add usage example docstrings to client
+
 ## [0.2.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.1.1...gitguardian-client-v0.2.0) - 2026-11-26
 
 ### Added
