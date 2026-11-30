@@ -6,11 +6,31 @@ use std::task::{Context, Poll};
 use futures_core::Stream;
 use gitguardian_api::models::page::Page;
 use gitguardian_api::{ApiCall, ApiConfig, Paginated};
-use http::Response;
+use http::{HeaderMap, Response};
 use tower_service::Service;
 
 use crate::error::Error;
 
+/// An async client for the GitGuardian API, built on a `reqwest` client.
+///
+/// `S` can be any HTTP service that `reqwest` requests go through, such as a client with
+/// middleware. Each route is a struct that the client sends:
+///
+/// ```no_run
+/// # #[tokio::main]
+/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// use gitguardian_client::api::ApiConfig;
+/// use gitguardian_client::api::api::v1::quota::RetrieveQuotas;
+/// use gitguardian_client::reqwest::Client;
+///
+/// let api_key = std::env::var("GITGUARDIAN_API_KEY")?;
+/// let client = Client::new(ApiConfig::new(&api_key)?);
+///
+/// let quotas = client.send(&RetrieveQuotas).await?;
+/// println!("{} API calls remaining", quotas.content.remaining);
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Clone, Debug)]
 pub struct Client<S = ::reqwest::Client> {
     http: S,
@@ -18,16 +38,19 @@ pub struct Client<S = ::reqwest::Client> {
 }
 
 impl Client<::reqwest::Client> {
+    /// Returns a client with a new `reqwest` client.
     pub fn new(config: ApiConfig) -> Self {
         Self::with_http_client(config, ::reqwest::Client::new())
     }
 }
 
 impl<S> Client<S> {
+    /// Returns a client that sends its requests through `http`.
     pub fn with_http_client(config: ApiConfig, http: S) -> Self {
         Self { http, config }
     }
 
+    /// Returns the configuration every call is built against.
     pub fn config(&self) -> &ApiConfig {
         &self.config
     }
@@ -39,8 +62,49 @@ where
     for<'a> <&'a S as Service<::reqwest::Request>>::Error:
         std::error::Error + Send + Sync + 'static,
 {
+    /// Sends `call` and returns its parsed response.
     pub async fn send<C: ApiCall>(&self, call: &C) -> Result<C::Output, Error> {
-        let request = call.build(&self.config)?;
+        self.send_with_config(call, &self.config).await
+    }
+
+    /// Sends `call` with `headers` added to those of the configuration.
+    ///
+    /// A header of `headers` replaces the configuration's header of the same name. The
+    /// `Authorization` header always comes from the configuration.
+    ///
+    /// ```no_run
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use gitguardian_client::api::ApiConfig;
+    /// use gitguardian_client::api::api::v1::quota::RetrieveQuotas;
+    /// use gitguardian_client::api::http::{HeaderMap, HeaderValue};
+    /// use gitguardian_client::reqwest::Client;
+    ///
+    /// let api_key = std::env::var("GITGUARDIAN_API_KEY")?;
+    /// let client = Client::new(ApiConfig::new(&api_key)?);
+    /// let mut headers = HeaderMap::new();
+    /// headers.insert("x-request-id", HeaderValue::from_static("3f2a"));
+    ///
+    /// let quotas = client.send_with_headers(&RetrieveQuotas, &headers).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn send_with_headers<C: ApiCall>(
+        &self,
+        call: &C,
+        headers: &HeaderMap,
+    ) -> Result<C::Output, Error> {
+        let mut config = self.config.clone();
+        config.headers_mut().extend(headers.clone());
+        self.send_with_config(call, &config).await
+    }
+
+    async fn send_with_config<C: ApiCall>(
+        &self,
+        call: &C,
+        config: &ApiConfig,
+    ) -> Result<C::Output, Error> {
+        let request = call.build(config)?;
         let mut http = &self.http;
         std::future::poll_fn(|cx| http.poll_ready(cx))
             .await
@@ -59,6 +123,7 @@ where
         Ok(call.parse(out)?)
     }
 
+    /// Returns a stream over the pages of `call`. It follows the cursor until the last page.
     pub fn paginate<T, C>(&self, call: C) -> Pages<'_, T, C, S>
     where
         C: Paginated<Output = Page<T>> + Send + Sync + Unpin + 'static,

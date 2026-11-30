@@ -14,6 +14,26 @@ pub struct ReadRequest {
     pub explicit_token: Option<String>,
 }
 
+impl ReadRequest {
+    pub fn with_required_scopes(
+        mut self,
+        required_scopes: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        self.required_scopes = required_scopes.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub fn with_skip_machine_token(mut self, skip_machine_token: bool) -> Self {
+        self.skip_machine_token = skip_machine_token;
+        self
+    }
+
+    pub fn with_explicit_token(mut self, explicit_token: impl Into<String>) -> Self {
+        self.explicit_token = Some(explicit_token.into());
+        self
+    }
+}
+
 impl fmt::Debug for ReadRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ReadRequest")

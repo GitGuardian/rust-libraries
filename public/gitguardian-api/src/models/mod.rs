@@ -1,6 +1,7 @@
 pub mod api_token;
 pub mod custom_host;
 pub mod custom_tag;
+pub mod diff_kind;
 pub mod document;
 pub mod document_location;
 pub mod endpoint_deployment;
