@@ -6,7 +6,7 @@ use std::task::{Context, Poll};
 use futures_core::Stream;
 use gitguardian_api::models::page::Page;
 use gitguardian_api::{ApiCall, ApiConfig, Paginated};
-use http::Response;
+use http::{HeaderMap, Response};
 use tower_service::Service;
 
 use crate::error::Error;
@@ -65,6 +65,38 @@ where
     /// Sends `call` and returns its parsed response.
     pub async fn send<C: ApiCall>(&self, call: &C) -> Result<C::Output, Error> {
         self.send_with_config(call, &self.config).await
+    }
+
+    /// Sends `call` with `headers` added to those of the configuration.
+    ///
+    /// A header of `headers` replaces the configuration's header of the same name. The
+    /// `Authorization` header always comes from the configuration.
+    ///
+    /// ```no_run
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use gitguardian_client::api::ApiConfig;
+    /// use gitguardian_client::api::api::v1::quota::RetrieveQuotas;
+    /// use gitguardian_client::api::http::{HeaderMap, HeaderValue};
+    /// use gitguardian_client::reqwest::Client;
+    ///
+    /// let api_key = std::env::var("GITGUARDIAN_API_KEY")?;
+    /// let client = Client::new(ApiConfig::new(&api_key)?);
+    /// let mut headers = HeaderMap::new();
+    /// headers.insert("x-request-id", HeaderValue::from_static("3f2a"));
+    ///
+    /// let quotas = client.send_with_headers(&RetrieveQuotas, &headers).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn send_with_headers<C: ApiCall>(
+        &self,
+        call: &C,
+        headers: &HeaderMap,
+    ) -> Result<C::Output, Error> {
+        let mut config = self.config.clone();
+        config.headers_mut().extend(headers.clone());
+        self.send_with_config(call, &config).await
     }
 
     async fn send_with_config<C: ApiCall>(
