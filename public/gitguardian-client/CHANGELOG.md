@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.3.0...gitguardian-client-v0.3.1) - 2026-12-01
+
+### Added
+
+- add a retry policy to the ureq client
+
 ## [0.3.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.2.0...gitguardian-client-v0.3.0) - 2026-11-30
 
 ### Added
