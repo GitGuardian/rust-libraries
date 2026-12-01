@@ -82,7 +82,7 @@ ggshield versions that use Python `keyring` read each other's user tokens.
 
 On macOS, only a program with a GitGuardian code signature stores user tokens in
 the keychain. Another program stores them in `auth_config.yaml`, and reads a
-keychain token only if the keychain allows it without a dialog.
+keychain token only if the keychain or the user allows it.
 
 ## Reading
 
@@ -96,6 +96,11 @@ A read without an explicit token fails with `Cause::NoToken` when no token is
 stored. It fails with `Cause::MachineTokenSkipped` when the device has a machine
 token that the read does not return, and no user token is stored. The
 `SkipReason` states why.
+
+The OS store may ask the user before it returns a user token. The read waits
+for the answer. On Linux, it fails with `Cause::OsStoreLocked` after 60 seconds
+without one. A request with `interactive` set to `false` forbids the question.
+The machine token is read without asking the user.
 
 ```rust,no_run
 use gg_credential_store::gg_url::DashboardUrl;

@@ -171,6 +171,8 @@ impl CredentialStore {
     /// required scopes of `request` and has not expired. Otherwise returns the
     /// user token.
     ///
+    /// A read that asks the user waits for the answer.
+    ///
     /// # Errors
     ///
     /// Fails with [`Cause::NoToken`] if no token is available, and with
@@ -185,15 +187,17 @@ impl CredentialStore {
         request: &ReadRequest,
     ) -> Result<Credential, CredentialStoreError> {
         if request.skip_machine_token {
-            return self.read_user_token(instance, None);
+            return self.read_user_token(instance, None, request.interactive);
         }
         if let Some(token) = request.explicit_token.as_deref().filter(|token| !token.is_empty()) {
             return Ok(Credential { token: token.to_owned(), source: Source::Explicit });
         }
         match self.read_machine_token(instance, &request.required_scopes) {
             MachineTokenLookup::Usable(credential) => Ok(credential),
-            MachineTokenLookup::Skipped(reason) => self.read_user_token(instance, Some(reason)),
-            MachineTokenLookup::Absent => self.read_user_token(instance, None),
+            MachineTokenLookup::Skipped(reason) => {
+                self.read_user_token(instance, Some(reason), request.interactive)
+            }
+            MachineTokenLookup::Absent => self.read_user_token(instance, None, request.interactive),
         }
     }
 
@@ -300,7 +304,8 @@ impl CredentialStore {
         let Some(os_store) = &self.os_store else {
             return MachineTokenLookup::Skipped(SkipReason::Unreadable(NO_OS_STORE.to_owned()));
         };
-        let token = match os_store.read(Scope::Machine, &record.instance.to_string()) {
+        let account = record.instance.to_string();
+        let token = match os_store.read(Scope::Machine, &account, /* interactive */ false) {
             Ok(Some(token)) => token,
             Ok(None) => {
                 let reason = SkipReason::Unreadable(NOT_IN_OS_STORE.to_owned());
@@ -322,6 +327,7 @@ impl CredentialStore {
         &self,
         instance: &DashboardUrl,
         skipped: Option<SkipReason>,
+        interactive: bool,
     ) -> Result<Credential, CredentialStoreError> {
         let config = AuthConfig::load(&self.auth_config)?;
         let Some(entry @ Instance { accounts: [Some(account)], .. }) = config.instance(instance)
@@ -353,7 +359,7 @@ impl CredentialStore {
             }
         };
         let read = os_store
-            .read(Scope::User, &entry.url)
+            .read(Scope::User, &entry.url, interactive)
             .map_err(|cause| CredentialStoreError::for_instance(instance, cause))?;
         let Some(token) = read else {
             return Err(CredentialStoreError::for_instance(instance, Cause::OsStoreItemMissing));
@@ -510,6 +516,14 @@ mod tests {
         Some(OsStore::InMemory(InMemoryOsStore::failing(failure)))
     }
 
+    fn needing_dialog(items: &[(&str, &str)]) -> Option<OsStore> {
+        let os_store = OsStore::InMemory(InMemoryOsStore::failing(OsStoreFailure::NeedsDialog));
+        for (account, token) in items {
+            os_store.write(Scope::User, account, token, true).unwrap();
+        }
+        Some(os_store)
+    }
+
     fn with_machine_token(token: &str) -> Option<OsStore> {
         let os_store = OsStore::InMemory(InMemoryOsStore::default());
         os_store.write(Scope::Machine, SAAS, token, false).unwrap();
@@ -604,6 +618,45 @@ mod tests {
         let err = store.read(&url(SAAS), &ReadRequest::default()).unwrap_err();
 
         assert!(expected(err.cause()), "{err}");
+        assert_eq!(err.instance(), Some(&url(SAAS)));
+    }
+
+    /// GIVEN the marker in the file and an OS store that needs a dialog
+    /// WHEN it is read with an interactive request
+    /// THEN the token is returned from the OS store
+    #[test]
+    fn interactive_read_asks_user() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let store = store_with(&dir, MARKER, needing_dialog(&[(SAAS, "stored-token")]));
+        let request = ReadRequest::default().with_interactive(true);
+
+        let credential = store.read(&url(SAAS), &request).unwrap();
+
+        let expected = Credential {
+            token: "stored-token".to_owned(),
+            source: Source::UserOsStore { machine_token_skipped: None },
+        };
+        assert_eq!(credential, expected);
+    }
+
+    /// GIVEN the marker in the file and an OS store that needs a dialog
+    /// WHEN it is read with a request that is not interactive, with or without
+    /// the machine token skipped
+    /// THEN reading fails as locked
+    #[parameterized(
+        after_machine_token = { false },
+        skipping_machine_token = { true },
+    )]
+    fn read_that_is_not_interactive_fails_as_locked(skip_machine_token: bool) {
+        let dir = TempDir::new("credential_store").unwrap();
+        let store = store_with(&dir, MARKER, needing_dialog(&[(SAAS, "stored-token")]));
+        let request = ReadRequest::default()
+            .with_interactive(false)
+            .with_skip_machine_token(skip_machine_token);
+
+        let err = store.read(&url(SAAS), &request).unwrap_err();
+
+        assert!(matches!(err.cause(), Cause::OsStoreLocked(_)), "{err}");
         assert_eq!(err.instance(), Some(&url(SAAS)));
     }
 
@@ -856,6 +909,11 @@ mod tests {
             |record| record.token = None,
             failing(OsStoreFailure::Locked),
             SkipReason::Unreadable("the OS store is locked: the store is locked".to_owned())
+        },
+        os_store_that_needs_dialog = {
+            |record| record.token = None,
+            failing(OsStoreFailure::NeedsDialog),
+            SkipReason::Unreadable("the OS store is locked: the store needs a dialog".to_owned())
         },
     )]
     fn read_skips_unusable_machine_token(
@@ -1313,7 +1371,7 @@ mod tests {
         assert!(expected(err.cause()), "{err}");
         assert_eq!(load_record(&dir), None);
         let os_store = store.os_store.as_ref().unwrap();
-        assert!(!matches!(os_store.read(Scope::Machine, SAAS), Ok(Some(_))));
+        assert!(!matches!(os_store.read(Scope::Machine, SAAS, false), Ok(Some(_))));
     }
 
     /// GIVEN no machine-wide config directory
@@ -1389,7 +1447,7 @@ mod tests {
         let err = store.read(&url(SAAS), &ReadRequest::default()).unwrap_err();
         assert!(matches!(err.cause(), Cause::NoToken), "{err}");
         let os_store = store.os_store.as_ref().unwrap();
-        assert_eq!(os_store.read(Scope::User, SAAS).unwrap(), None);
+        assert_eq!(os_store.read(Scope::User, SAAS, false).unwrap(), None);
         assert!(file_text(&store).contains("- accounts:\n  - null\n"), "{}", file_text(&store));
     }
 
@@ -1440,7 +1498,7 @@ mod tests {
 
         assert_eq!(outcome, DeleteOutcome::Removed);
         let os_store = store.os_store.as_ref().unwrap();
-        assert_eq!(os_store.read(Scope::User, SAAS).unwrap(), None);
+        assert_eq!(os_store.read(Scope::User, SAAS, false).unwrap(), None);
     }
 
     /// GIVEN a token behind the marker and an OS store that cannot remove it

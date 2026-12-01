@@ -53,12 +53,17 @@ impl OsStore {
     }
 
     /// Returns the token of `scope` stored for `account`, or `None` if there is
-    /// none.
-    pub(crate) fn read(&self, scope: Scope, account: &str) -> Result<Option<String>, Cause> {
+    /// none. With `interactive`, the store may ask the user.
+    pub(crate) fn read(
+        &self,
+        scope: Scope,
+        account: &str,
+        interactive: bool,
+    ) -> Result<Option<String>, Cause> {
         match *self {
-            Self::Platform(ref store) => store.read(scope, account),
+            Self::Platform(ref store) => store.read(scope, account, interactive),
             #[cfg(test)]
-            Self::InMemory(ref store) => store.read(scope, account),
+            Self::InMemory(ref store) => store.read(scope, account, interactive),
         }
     }
 

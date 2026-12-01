@@ -1,7 +1,12 @@
 use std::collections::HashMap;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use secret_service::blocking::SecretService;
 use secret_service::{EncryptionType, Error};
+use zbus::blocking::{Connection, Proxy};
+use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue};
 
 use super::{SERVICE, Scope};
 use crate::{Cause, OsStoreErrorReason};
@@ -14,6 +19,12 @@ const CONTENT_TYPE: &str = "text/plain";
 const CONNECT_ATTEMPTS: u32 = 3;
 const INVALID_ARGS: &str = "org.freedesktop.DBus.Error.InvalidArgs";
 const NO_MACHINE_TOKENS: &str = "the Secret Service does not hold machine tokens";
+const BUS_NAME: &str = "org.freedesktop.secrets";
+const SERVICE_PATH: &str = "/org/freedesktop/secrets";
+const SERVICE_INTERFACE: &str = "org.freedesktop.Secret.Service";
+const PROMPT_INTERFACE: &str = "org.freedesktop.Secret.Prompt";
+const NO_PROMPT: &str = "/";
+const PROMPT_LIMIT: Duration = Duration::from_secs(60);
 
 /// The Secret Service of the desktop session, for user tokens.
 #[derive(Debug)]
@@ -39,19 +50,29 @@ impl SecretServiceStore {
     }
 
     /// Returns the token of `scope` stored for `account`, or `None` if there is
-    /// none.
-    pub(crate) fn read(&self, scope: Scope, account: &str) -> Result<Option<String>, Cause> {
+    /// none. With `interactive`, the Secret Service may ask the user to unlock
+    /// the token.
+    pub(crate) fn read(
+        &self,
+        scope: Scope,
+        account: &str,
+        interactive: bool,
+    ) -> Result<Option<String>, Cause> {
         if scope == Scope::Machine {
             return Err(Cause::OsStoreUnavailable(NO_MACHINE_TOKENS.to_owned()));
         }
         let service = connect()?;
         let items = service.search_items(attributes(account)).map_err(cause)?;
-        let Some(item) = items.unlocked.first() else {
-            if items.locked.is_empty() {
-                return Ok(None);
-            }
-            return Err(Cause::OsStoreLocked("the item is locked".to_owned()));
+        let unlocked = items.unlocked.first();
+        let Some(item) = unlocked.or(items.locked.first()) else {
+            return Ok(None);
         };
+        if unlocked.is_none() {
+            if !interactive {
+                return Err(Cause::OsStoreLocked("the item is locked".to_owned()));
+            }
+            self.unlock(&item.item_path)?;
+        }
         let secret = item.get_secret().map_err(cause)?;
         String::from_utf8(secret)
             .map(Some)
@@ -97,6 +118,33 @@ impl SecretServiceStore {
         }
         Ok(())
     }
+
+    /// Asks the user to unlock `item`, for at most [`PROMPT_LIMIT`].
+    fn unlock(&self, item: &ObjectPath<'_>) -> Result<(), Cause> {
+        let connection = Connection::session().map_err(cause)?;
+        let service =
+            Proxy::new(&connection, BUS_NAME, SERVICE_PATH, SERVICE_INTERFACE).map_err(cause)?;
+        let (_, prompt): (Vec<OwnedObjectPath>, OwnedObjectPath) =
+            service.call("Unlock", &(vec![item],)).map_err(cause)?;
+        if prompt.as_str() == NO_PROMPT {
+            return Ok(());
+        }
+        let prompt = Proxy::new(&connection, BUS_NAME, prompt, PROMPT_INTERFACE).map_err(cause)?;
+        let mut completed = prompt.receive_signal("Completed").map_err(cause)?;
+        prompt.call::<_, _, ()>("Prompt", &("",)).map_err(cause)?;
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || sender.send(completed.next()));
+        let Ok(signal) = receiver.recv_timeout(PROMPT_LIMIT) else {
+            connection.close().map_err(cause)?;
+            return Err(Cause::OsStoreLocked("the unlock prompt was not answered".to_owned()));
+        };
+        let signal = signal.ok_or(Error::PromptDisconnected).map_err(cause)?;
+        let (dismissed, _): (bool, OwnedValue) = signal.body().deserialize().map_err(cause)?;
+        if dismissed {
+            return Err(cause(Error::Prompt));
+        }
+        Ok(())
+    }
 }
 
 fn connect() -> Result<SecretService<'static>, Cause> {
@@ -119,9 +167,9 @@ fn attributes(account: &str) -> HashMap<&str, &str> {
     HashMap::from([("service", SERVICE), ("username", account)])
 }
 
-fn cause(err: Error) -> Cause {
-    match err {
-        Error::Locked | Error::Prompt => Cause::OsStoreLocked(err.to_string()),
+fn cause(err: impl Into<Error>) -> Cause {
+    match err.into() {
+        err @ (Error::Locked | Error::Prompt) => Cause::OsStoreLocked(err.to_string()),
         err => Cause::OsStoreUnavailable(err.to_string()),
     }
 }
@@ -215,7 +263,10 @@ mod tests {
             STORE.check_available(Scope::Machine),
             Err(OsStoreErrorReason::Unavailable(NO_MACHINE_TOKENS.to_owned()))
         );
-        assert!(matches!(STORE.read(Scope::Machine, "account"), Err(Cause::OsStoreUnavailable(_))));
+        assert!(matches!(
+            STORE.read(Scope::Machine, "account", false),
+            Err(Cause::OsStoreUnavailable(_))
+        ));
         assert!(matches!(
             STORE.write(Scope::Machine, "account", "token", false),
             Err(Cause::OsStoreUnavailable(_))
@@ -244,11 +295,11 @@ mod tests {
 
         STORE.write(Scope::User, &account, "first", false).unwrap();
         STORE.write(Scope::User, &account, "second", false).unwrap();
-        let read = STORE.read(Scope::User, &account);
+        let read = STORE.read(Scope::User, &account, false);
         STORE.delete(&account).unwrap();
 
         assert_eq!(read.unwrap().as_deref(), Some("second"));
-        assert_eq!(STORE.read(Scope::User, &account).unwrap(), None);
+        assert_eq!(STORE.read(Scope::User, &account, false).unwrap(), None);
     }
 
     /// GIVEN an unlocked Secret Service without a token for an account
@@ -260,7 +311,7 @@ mod tests {
         require_live();
         let account = account("missing");
 
-        assert_eq!(STORE.read(Scope::User, &account).unwrap(), None);
+        assert_eq!(STORE.read(Scope::User, &account, false).unwrap(), None);
         assert!(STORE.delete(&account).is_ok());
     }
 }

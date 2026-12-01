@@ -14,7 +14,12 @@ impl PlatformStore {
         match *self {}
     }
 
-    pub(crate) fn read(&self, _scope: Scope, _account: &str) -> Result<Option<String>, Cause> {
+    pub(crate) fn read(
+        &self,
+        _scope: Scope,
+        _account: &str,
+        _interactive: bool,
+    ) -> Result<Option<String>, Cause> {
         match *self {}
     }
 
