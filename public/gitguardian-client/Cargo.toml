@@ -37,6 +37,7 @@ ureq = { version = "3", optional = true }
 [dev-dependencies]
 futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+yare = "3.0.0"
 
 [target.'cfg(unix)'.dev-dependencies]
 gitguardian-mock = { path = "../../internal/gitguardian-mock" }

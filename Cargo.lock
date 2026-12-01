@@ -927,6 +927,7 @@ dependencies = [
  "tokio",
  "tower-service",
  "ureq",
+ "yare",
 ]
 
 [[package]]

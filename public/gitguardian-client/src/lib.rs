@@ -36,6 +36,8 @@
 //! # fn main() {}
 //! ```
 mod error;
+#[cfg(feature = "ureq")]
+mod retry;
 
 #[cfg(feature = "reqwest")]
 pub mod reqwest;
@@ -45,3 +47,5 @@ pub mod ureq;
 pub use gitguardian_api as api;
 
 pub use error::Error;
+#[cfg(feature = "ureq")]
+pub use retry::RetryPolicy;
