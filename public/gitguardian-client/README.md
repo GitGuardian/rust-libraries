@@ -93,6 +93,21 @@ for page in client.paginate(ListTeams::default()) {
 }
 ```
 
+### Retrying requests
+
+The `ureq` client retries every call according to its `RetryPolicy`. A new policy retries the statuses 502, 503 and 504, and requests that received no response. A client without a policy does not retry.
+
+```rust
+let api_key = env::var("GITGUARDIAN_API_KEY")?;
+let policy = RetryPolicy::new(5)
+    .with_initial_backoff(Duration::from_secs(1))
+    .with_max_backoff(Duration::from_secs(8))
+    .with_max_jitter(Duration::from_millis(500));
+let client = Client::new(ApiConfig::new(&api_key)?).with_retry_policy(policy);
+
+let quotas = client.send(&RetrieveQuotas)?;
+```
+
 ### Using the async client
 
 With the `reqwest` feature, `send` is awaited.
