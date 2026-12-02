@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.1.2...gg_credential_store-v0.2.0) - 2026-12-02
+
+### Added
+
+- [**breaking**] add an interactive option to ReadRequest
+
 ## [0.1.2](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.1.1...gg_credential_store-v0.1.2) - 2026-11-30
 
 ### Added
