@@ -25,7 +25,7 @@ repos:
       - id: check-github-workflows
 
   - repo: https://github.com/Woile/commitizen
-    rev: v4.19.4
+    rev: v4.20.1
     hooks:
       - id: commitizen
         stages: [commit-msg]
