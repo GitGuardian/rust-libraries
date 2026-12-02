@@ -392,7 +392,7 @@ impl CredentialStore {
             return Err(CredentialStoreError::for_instance(instance, Cause::Write(err)));
         };
         let account = instance.to_string();
-        let written = self
+        let reason = self
             .os_store
             .as_ref()
             .ok_or_else(|| OsStoreErrorReason::Unavailable(NO_OS_STORE.to_owned()))
@@ -401,17 +401,8 @@ impl CredentialStore {
                 os_store
                     .write(Scope::Machine, &account, token, /* interactive */ false)
                     .map_err(OsStoreErrorReason::refused)
-            });
-        let reason = match written {
-            Ok(()) => None,
-            Err(OsStoreErrorReason::UnsupportedCaller) => {
-                return Err(CredentialStoreError::for_instance(
-                    instance,
-                    Cause::MachineStoreDenied,
-                ));
-            }
-            Err(reason) => Some(reason),
-        };
+            })
+            .err();
         let file_token = reason.is_some().then_some(token);
         MachineCredential::new(instance, info, machine_id, file_token).save(path)?;
         Ok(match reason {
@@ -467,6 +458,11 @@ impl CredentialStore {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    use std::fs::{self, File, Permissions};
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
+
     use chrono::TimeZone;
     use gg_fs::temp::TempDir;
     use yare::parameterized;
@@ -1285,6 +1281,9 @@ mod tests {
     #[parameterized(
         without_os_store = { None, Some(unavailable_reason(NO_OS_STORE)) },
         with_os_store = { in_memory(&[]), None },
+        unsupported_caller = {
+            failing(OsStoreFailure::UnsupportedCaller), Some(OsStoreErrorReason::UnsupportedCaller)
+        },
         unavailable_os_store = {
             failing(OsStoreFailure::Unavailable), Some(unavailable_reason("no store is reachable"))
         },
@@ -1343,35 +1342,46 @@ mod tests {
         assert_eq!(load_record(&dir).unwrap().token, None);
     }
 
-    /// GIVEN a machine token without a machine id, or a caller the OS store
-    /// does not serve
+    /// GIVEN a machine token without a machine id
     /// WHEN it is stored
     /// THEN storing fails and nothing is written
-    #[parameterized(
-        missing_machine_id = {
-            None, in_memory(&[]), |cause| matches!(cause, Cause::MissingMachineId)
-        },
-        unsupported_caller = {
-            Some("machine-1"),
-            failing(OsStoreFailure::UnsupportedCaller),
-            |cause| matches!(cause, Cause::MachineStoreDenied)
-        },
-    )]
-    fn store_of_machine_token_fails(
-        machine_id: Option<&str>,
-        os_store: Option<OsStore>,
-        expected: fn(&Cause) -> bool,
-    ) {
+    #[test]
+    fn store_of_machine_token_without_machine_id_fails() {
         let dir = TempDir::new("credential_store").unwrap();
-        let store = store_with(&dir, "", os_store);
+        let store = store_with(&dir, "", in_memory(&[]));
 
-        let err =
-            store.store(&url(SAAS), "gg_mat_new", &machine_token_info(), machine_id).unwrap_err();
+        let err = store.store(&url(SAAS), "gg_mat_new", &machine_token_info(), None).unwrap_err();
 
-        assert!(expected(err.cause()), "{err}");
+        assert!(matches!(err.cause(), Cause::MissingMachineId), "{err}");
         assert_eq!(load_record(&dir), None);
         let os_store = store.os_store.as_ref().unwrap();
-        assert!(!matches!(os_store.read(Scope::Machine, SAAS, false), Ok(Some(_))));
+        assert_eq!(os_store.read(Scope::Machine, SAAS, false).unwrap(), None);
+    }
+
+    /// GIVEN an unsigned caller and a directory the caller may not write
+    /// WHEN a machine token is stored
+    /// THEN storing fails as denied
+    #[cfg(unix)]
+    #[test]
+    fn store_of_machine_token_without_write_permission_is_denied() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let store = CredentialStore {
+            auth_config: dir.path().join("auth_config.yaml"),
+            machine_credential: Some(dir.path().join("ggshield").join("machine_credential.yaml")),
+            os_store: failing(OsStoreFailure::UnsupportedCaller),
+            user_os_store_disabled: false,
+        };
+        fs::set_permissions(dir.path(), Permissions::from_mode(0o555)).unwrap();
+        if File::create(dir.path().join("probe")).is_ok() {
+            return;
+        }
+
+        let result =
+            store.store(&url(SAAS), "gg_mat_new", &machine_token_info(), Some("machine-1"));
+
+        fs::set_permissions(dir.path(), Permissions::from_mode(0o755)).unwrap();
+        let err = result.unwrap_err();
+        assert!(matches!(err.cause(), Cause::MachineStoreDenied), "{err}");
     }
 
     /// GIVEN no machine-wide config directory

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks that a test client without the GitGuardian signature cannot store a
-# machine token, and reads one from the file.
+# Stores a machine token as root without the GitGuardian signature and checks
+# it as the calling user.
 # Usage: machine_store_macos.sh <test client>
 set -euo pipefail
 
@@ -27,19 +27,18 @@ in_system_keychain() {
 [ ! -e "$dir" ] || fail "$dir exists"
 trap 'sudo rm -rf "$dir"' EXIT
 
-output=$(store gg_mat_denied sudo "$client") && fail "root store: $output"
-jq -e '.error.kind == "machine_store_denied"' <<<"$output" >/dev/null || fail "root store: $output"
-output=$(store gg_mat_denied "$client") && fail "user store: $output"
+output=$(store gg_mat_user "$client") && fail "a user stored a machine token: $output"
 jq -e '.error.kind == "machine_store_denied"' <<<"$output" >/dev/null || fail "user store: $output"
-[ ! -e "$file" ] || fail "a denied store wrote $file"
-! in_system_keychain || fail "a denied store wrote to the System keychain"
+[ ! -e "$file" ] || fail "a user store wrote $file"
 
-sudo mkdir -m 755 "$dir"
-printf 'version: 1\ninstance: %s\nmachine_id: machine-1\ntoken: gg_mat_file\n' "$instance" |
-    sudo tee "$file" >/dev/null
-sudo chmod 644 "$file"
+output=$(store gg_mat_root sudo "$client")
+jq -e '.result.location == "machine_file" and .result.reason == "unsupported_caller"' \
+    <<<"$output" >/dev/null || fail "root store: $output"
+[ "$(stat -f '%Su %Lp' "$dir")" = "root 755" ] || fail "$dir: $(stat -f '%Su %Lp' "$dir")"
+[ "$(stat -f '%Su %Lp' "$file")" = "root 644" ] || fail "$file: $(stat -f '%Su %Lp' "$file")"
+! in_system_keychain || fail "an unsigned store wrote to the System keychain"
 
-expected='{"token": "gg_mat_file", "source": "machine_file", "machine_id": "machine-1"}'
+expected='{"token": "gg_mat_root", "source": "machine_file", "machine_id": "machine-1"}'
 output=$("$client" read --instance "$instance")
 jq -e --argjson expected "$expected" '.result == $expected' <<<"$output" >/dev/null ||
     fail "user read: $output"
@@ -47,5 +46,10 @@ jq -e --argjson expected "$expected" '.result == $expected' <<<"$output" >/dev/n
 output=$("$client" managed-instance)
 jq -e --arg instance "$instance" '.result.instance == $instance' <<<"$output" >/dev/null ||
     fail "managed instance: $output"
+
+output=$(store gg_mat_user "$client") && fail "a user replaced the machine token: $output"
+jq -e '.error.kind == "machine_store_denied"' <<<"$output" >/dev/null || fail "user overwrite: $output"
+output=$("$client" read --instance "$instance")
+jq -e '.result.token == "gg_mat_root"' <<<"$output" >/dev/null || fail "read after overwrite: $output"
 
 echo "machine store: passed"
