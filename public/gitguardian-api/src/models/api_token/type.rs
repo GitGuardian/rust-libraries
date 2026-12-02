@@ -7,4 +7,5 @@ use serde::{Deserialize, Serialize};
 pub enum ApiTokenType {
     PersonalAccessToken,
     ServiceAccount,
+    MachineAccessToken,
 }

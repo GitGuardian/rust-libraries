@@ -10,6 +10,7 @@ pub mod honeytoken;
 pub mod honeytoken_prefix;
 pub mod invitation;
 pub mod jwt;
+pub mod machine_token;
 pub mod r#match;
 pub mod member;
 pub mod oauth_token;

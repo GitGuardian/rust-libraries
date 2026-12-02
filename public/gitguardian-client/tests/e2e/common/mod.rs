@@ -8,6 +8,7 @@ pub mod ureq;
 
 use gitguardian_api::ApiConfig;
 use gitguardian_api::error::ApiError;
+use gitguardian_api::models::machine_token::error_code::MachineAccessTokenErrorCode;
 use gitguardian_client::Error;
 use gitguardian_mock::MockServer;
 use http::StatusCode;
@@ -26,4 +27,12 @@ pub fn assert_api_status(error: &Error, expected: StatusCode, detail: &str) {
         }
         other => panic!("expected the api error to survive the transport, got {other:?}"),
     }
+}
+
+pub fn assert_api_code(error: &Error, expected: &MachineAccessTokenErrorCode) {
+    let Error::Api(error) = error else {
+        panic!("expected the api error to survive the transport, got {error:?}");
+    };
+    let Ok(code) = error.code().unwrap_or_default().parse::<MachineAccessTokenErrorCode>();
+    assert_eq!(&code, expected);
 }

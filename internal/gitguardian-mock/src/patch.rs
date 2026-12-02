@@ -8,6 +8,7 @@ pub fn patch(spec: &mut Value) {
     patch_scan_create_incidents_result(spec);
     patch_validity_examples(spec);
     patch_metadata_path(spec);
+    patch_machine_enrollment_path(spec);
 }
 
 fn patch_validity_examples(node: &mut Value) {
@@ -157,6 +158,98 @@ fn patch_metadata_path(spec: &mut Value) {
                                                 "pre_push": "Docs: https://docs.gitguardian.com",
                                                 "pre_receive": "Docs: https://docs.gitguardian.com"
                                             }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }),
+    );
+}
+
+fn patch_machine_enrollment_path(spec: &mut Value) {
+    let Some(paths) = spec.get_mut("paths").and_then(Value::as_object_mut) else {
+        return;
+    };
+    if paths.contains_key("/v1/machine-tokens/enroll") {
+        return;
+    }
+    let refusal = json!({
+        "type": "object",
+        "required": ["detail"],
+        "properties": {
+            "detail": {"type": "string"},
+            "code": {"type": "string"}
+        }
+    });
+    paths.insert(
+        "/v1/machine-tokens/enroll".to_owned(),
+        json!({
+            "post": {
+                "summary": "Enroll a machine",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["machine_id", "hostname", "os", "ggshield_version"],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "machine_id": {"type": "string"},
+                                    "hostname": {"type": "string"},
+                                    "os": {"type": "string"},
+                                    "ggshield_version": {"type": "string"},
+                                    "user_email": {"type": "string", "nullable": true}
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Machine enrolled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["key", "token_id", "endpoint_id", "scopes", "expire_at"],
+                                    "properties": {
+                                        "key": {"type": "string", "example": "gg_mat_key"},
+                                        "token_id": {
+                                            "type": "string",
+                                            "example": "5ddaad0c-5a0c-4674-beb5-1cd198d13360"
+                                        },
+                                        "endpoint_id": {"type": "integer", "example": 42},
+                                        "scopes": {
+                                            "type": "array",
+                                            "items": {"type": "string"},
+                                            "example": ["scan", "endpoints:send"]
+                                        },
+                                        "expire_at": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "nullable": true,
+                                            "example": "2027-02-24T12:40:55.662949Z"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Enrollment refused",
+                        "content": {
+                            "application/json": {
+                                "schema": refusal,
+                                "examples": {
+                                    "machine_already_enrolled": {
+                                        "value": {
+                                            "detail": "This machine is already enrolled.",
+                                            "code": "machine_already_enrolled"
                                         }
                                     }
                                 }

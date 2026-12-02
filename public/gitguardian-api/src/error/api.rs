@@ -32,6 +32,21 @@ impl ApiError {
         }
         Some(Cow::Borrowed(body.trim()))
     }
+
+    /// Returns the machine-readable reason of the API for a [`Status`](Self::Status)
+    /// error. Few endpoints send one.
+    pub fn code(&self) -> Option<String> {
+        let Self::Status { detail: body, .. } = self else {
+            return None;
+        };
+        let Ok(Value::Object(mut fields)) = serde_json::from_str(body) else {
+            return None;
+        };
+        let Some(Value::String(code)) = fields.remove("code") else {
+            return None;
+        };
+        Some(code)
+    }
 }
 
 #[cfg(test)]
@@ -56,5 +71,21 @@ mod tests {
         let error = ApiError::Status { status: StatusCode::BAD_REQUEST, detail: body.to_owned() };
 
         assert_eq!(error.detail().as_deref(), Some(expected));
+    }
+
+    /// GIVEN a status error with a response body
+    /// WHEN asking for the code
+    /// THEN it is the text of `code` in a JSON object, and nothing otherwise
+    #[parameterized(
+        code_text = { r#"{"detail": "Blocked.", "code": "machine_blocked"}"#, Some("machine_blocked") },
+        no_code = { r#"{"detail": "Forbidden."}"#, None },
+        code_not_text = { r#"{"detail": "Forbidden.", "code": 42}"#, None },
+        json_list = { r#"[{"code": "machine_blocked"}]"#, None },
+        not_json = { "<html>Bad Gateway</html>", None },
+    )]
+    fn code_of_a_status_error(body: &str, expected: Option<&str>) {
+        let error = ApiError::Status { status: StatusCode::FORBIDDEN, detail: body.to_owned() };
+
+        assert_eq!(error.code().as_deref(), expected);
     }
 }
