@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.3.1...gitguardian-client-v0.3.2) - 2026-12-02
+
+### Added
+
+- add machine enrollment and machine access token renewal
+
 ## [0.3.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.3.0...gitguardian-client-v0.3.1) - 2026-12-01
 
 ### Added

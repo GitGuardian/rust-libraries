@@ -1,6 +1,6 @@
 [package]
 name = "gitguardian-api"
-version = "0.3.1"
+version = "0.3.2"
 description = "Request definitions and models for the GitGuardian API"
 readme = "README.md"
 keywords = ["gitguardian", "secrets", "security", "api"]

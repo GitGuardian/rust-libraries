@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.3.1...gitguardian-api-v0.3.2) - 2026-12-02
+
+### Added
+
+- add machine enrollment and machine access token renewal
+- add Versions and WithVersions to read the API version headers
+
 ## [0.3.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.2.0...gitguardian-api-v0.3.0) - 2026-11-30
 
 ### Added
