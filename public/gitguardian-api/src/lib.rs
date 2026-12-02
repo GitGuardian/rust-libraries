@@ -4,10 +4,12 @@
 //! Each route is represented by a struct that implements [`ApiCall`].
 //! Client implementations use [`ApiCall`] to build requests and parse responses.
 //! [`Paginated`] allows for iterating over paginated responses with standard iterators.
+//! [`versions::WithVersions`] returns the versions the API reports next to the result of a call.
 pub mod api;
 pub mod error;
 pub mod models;
 pub(crate) mod util;
+pub mod versions;
 
 pub use bytes;
 pub use chrono;
