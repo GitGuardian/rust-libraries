@@ -1,10 +1,26 @@
 //! Tests of /v1/api_tokens
 
+use crate::common::assert_api_code;
 use crate::common::fixture::{
-    create_api_token, list_api_tokens, retrieve_api_token, retrieve_current_api_token,
-    revoke_api_token, revoke_current_api_token,
+    MACHINE_ID, create_api_token, list_api_tokens, renew_machine_access_token, retrieve_api_token,
+    retrieve_current_api_token, revoke_api_token, revoke_current_api_token,
 };
-use gitguardian_mock::MockServer;
+use gitguardian_api::http::{HeaderMap, HeaderValue};
+use gitguardian_api::models::machine_token::error_code::MachineAccessTokenErrorCode;
+use gitguardian_mock::{MockServer, prefer};
+
+fn machine_id() -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert("ggshield-machine-id", HeaderValue::from_static(MACHINE_ID));
+    headers
+}
+
+fn machine_id_preferring_blocked() -> HeaderMap {
+    let preference = format!("{}, {}", prefer::code(403), prefer::example("machine_blocked"));
+    let mut headers = machine_id();
+    headers.insert(prefer::HEADER, HeaderValue::from_str(&preference).unwrap());
+    headers
+}
 
 #[cfg(feature = "ureq")]
 mod ureq {
@@ -60,6 +76,30 @@ mod ureq {
         assert!(!created.key.is_empty());
         assert!(!created.token.name.is_empty());
         assert!(!created.token.scopes.is_empty());
+    }
+
+    #[test]
+    /// GIVEN a machine access token and the identifier of its machine
+    /// WHEN renewing the token
+    /// THEN the new machine access token and its clear text key are returned
+    fn renews_machine_access_token() {
+        let created = client(MockServer::shared())
+            .send_with_headers(&renew_machine_access_token(), &machine_id())
+            .expect("renewal should succeed");
+
+        assert!(!created.key.is_empty());
+    }
+
+    #[test]
+    /// GIVEN a machine that a workspace admin blocked
+    /// WHEN renewing its machine access token
+    /// THEN the error holds the `machine_blocked` code
+    fn reports_blocked_machine() {
+        let error = client(MockServer::shared())
+            .send_with_headers(&renew_machine_access_token(), &machine_id_preferring_blocked())
+            .expect_err("renewal should be refused");
+
+        assert_api_code(&error, &MachineAccessTokenErrorCode::MachineBlocked);
     }
 
     #[test]
@@ -136,6 +176,32 @@ mod reqwest {
             .expect("token creation should succeed");
 
         assert!(!created.key.is_empty());
+    }
+
+    #[tokio::test]
+    /// GIVEN a machine access token and the identifier of its machine
+    /// WHEN renewing the token
+    /// THEN the new machine access token and its clear text key are returned
+    async fn renews_machine_access_token() {
+        let created = client(MockServer::shared())
+            .send_with_headers(&renew_machine_access_token(), &machine_id())
+            .await
+            .expect("renewal should succeed");
+
+        assert!(!created.key.is_empty());
+    }
+
+    #[tokio::test]
+    /// GIVEN a machine that a workspace admin blocked
+    /// WHEN renewing its machine access token
+    /// THEN the error holds the `machine_blocked` code
+    async fn reports_blocked_machine() {
+        let error = client(MockServer::shared())
+            .send_with_headers(&renew_machine_access_token(), &machine_id_preferring_blocked())
+            .await
+            .expect_err("renewal should be refused");
+
+        assert_api_code(&error, &MachineAccessTokenErrorCode::MachineBlocked);
     }
 
     #[tokio::test]

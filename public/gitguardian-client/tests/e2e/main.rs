@@ -12,6 +12,7 @@ mod honeytoken_prefix;
 mod honeytoken_with_context;
 mod invitation;
 mod jwt;
+mod machine_token;
 mod member;
 mod metadata;
 mod multiscan;

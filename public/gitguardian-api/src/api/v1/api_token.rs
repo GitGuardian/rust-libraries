@@ -146,9 +146,16 @@ struct CreateApiTokenBody<'a> {
 
 /// Create an API token.
 ///
+/// A machine access token can only create its own renewal. The old token is revoked at
+/// once, and a later call with its key also revokes the new token. The call must send
+/// the identifier of the machine that the token is bound to in the `GGShield-Machine-Id`
+/// header. When a workspace admin blocked the machine, [`ApiError::code`] returns
+/// `machine_blocked`.
+///
 /// `POST /v1/api_tokens`, answering `201` API token created, `400` Invalid data, `401`
-/// Invalid API key, `403` Permission denied or `409` Another token is already being
-/// created for this member or workspace.
+/// Invalid API key, `403` Permission denied, `404` A machine access token renewal in a
+/// workspace without access to machine access tokens or `409` Another token is already
+/// being created for this member or workspace.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CreateApiToken {
     /// Name of the token. It must be unique among the active tokens of the same type: per
@@ -162,7 +169,8 @@ pub struct CreateApiToken {
     /// with more scopes than requested: asking for `incidents:write` also grants
     /// `incidents:read`.
     pub scopes: Vec<ApiTokenScope>,
-    /// Number of days before the token expires, starting from its creation.
+    /// Number of days before the token expires, starting from its creation. For a machine
+    /// access token, `0` gets the machine access token max lifetime of the workspace.
     pub lifetime: u32,
 }
 

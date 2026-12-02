@@ -7,6 +7,7 @@ pub mod honeytoken_prefix;
 pub mod honeytoken_with_context;
 pub mod invitation;
 pub mod jwt;
+pub mod machine_token;
 pub mod member;
 pub mod metadata;
 pub mod multiscan;

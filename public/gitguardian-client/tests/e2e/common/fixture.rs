@@ -12,6 +12,7 @@ use gitguardian_api::api::v1::honeytoken_prefix::CheckHoneytokenPrefixes;
 use gitguardian_api::api::v1::honeytoken_with_context::CreateHoneytokenWithContext;
 use gitguardian_api::api::v1::invitation::{CreateInvitation, DeleteInvitation, ListInvitations};
 use gitguardian_api::api::v1::jwt::CreateJwt;
+use gitguardian_api::api::v1::machine_token::EnrollMachine;
 use gitguardian_api::api::v1::member::{DeleteMember, ListMembers, RetrieveMember, UpdateMember};
 use gitguardian_api::api::v1::metadata::RetrieveMetadata;
 use gitguardian_api::api::v1::multiscan::MultiScan;
@@ -326,6 +327,21 @@ pub fn create_api_token() -> CreateApiToken {
         vec![ApiTokenScope::Scan, ApiTokenScope::IncidentsRead],
         30,
     )
+}
+
+pub fn renew_machine_access_token() -> CreateApiToken {
+    CreateApiToken::new(
+        "alice-mbp",
+        ApiTokenType::MachineAccessToken,
+        vec![ApiTokenScope::Scan, ApiTokenScope::EndpointsSend],
+        0,
+    )
+}
+
+pub fn enroll_machine() -> EnrollMachine {
+    let mut call = EnrollMachine::new(MACHINE_ID, "alice-mbp", "macOS 15.1", "1.40.0");
+    call.user_email = Some("alice@example.com".to_owned());
+    call
 }
 
 pub fn revoke_current_api_token() -> RevokeCurrentApiToken {
