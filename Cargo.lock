@@ -875,6 +875,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gg_machine_info"
+version = "0.1.0"
+dependencies = [
+ "core-foundation",
+ "gg_fs 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "libc",
+ "thiserror",
+ "uuid",
+ "windows-sys 0.61.2",
+ "yare",
+]
+
+[[package]]
 name = "gg_url"
 version = "0.2.0"
 dependencies = [
@@ -2456,6 +2469,7 @@ version = "1.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ef6dac1e96601b4fb3acccccff2139741fcb757cb9a36089bf5be91cfb285ce"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "serde_core",
  "wasm-bindgen",
