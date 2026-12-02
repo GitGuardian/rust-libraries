@@ -47,16 +47,25 @@ impl KeychainStore {
     }
 
     /// Returns the token of `scope` stored for `account`, or `None` if there is
-    /// none.
-    pub(crate) fn read(&self, scope: Scope, account: &str) -> Result<Option<String>, Cause> {
+    /// none. With `interactive`, the keychain may ask the user.
+    pub(crate) fn read(
+        &self,
+        scope: Scope,
+        account: &str,
+        interactive: bool,
+    ) -> Result<Option<String>, Cause> {
         if scope == Scope::Machine && self.caller == Caller::Unsigned {
             return Err(Cause::OsStoreDenied);
         }
-        let _dialogs = KeychainDialogs::forbid()?;
+        let _dialogs =
+            if interactive { KeychainDialogs::allow()? } else { KeychainDialogs::forbid()? };
         if scope == Scope::Machine {
             return SecKeychain::system()?.read(account);
         }
         let _lock = self.lock();
+        if interactive {
+            return SecKeychain::login()?.read(account);
+        }
         match self.caller {
             Caller::Signed => {
                 let keychain = SecKeychain::login()?;
@@ -172,7 +181,10 @@ mod tests {
             UNSIGNED.check_available(Scope::Machine),
             Err(OsStoreErrorReason::UnsupportedCaller)
         );
-        assert!(matches!(UNSIGNED.read(Scope::Machine, "account"), Err(Cause::OsStoreDenied)));
+        assert!(matches!(
+            UNSIGNED.read(Scope::Machine, "account", false),
+            Err(Cause::OsStoreDenied)
+        ));
         assert!(matches!(
             UNSIGNED.write(Scope::Machine, "account", "token", false),
             Err(Cause::OsStoreDenied)
@@ -187,7 +199,7 @@ mod tests {
     fn missing_machine_token_is_absent() {
         require_live();
 
-        assert_eq!(SIGNED.read(Scope::Machine, &account("missing-machine")).unwrap(), None);
+        assert_eq!(SIGNED.read(Scope::Machine, &account("missing-machine"), false).unwrap(), None);
     }
 
     /// GIVEN a signed caller
@@ -200,11 +212,11 @@ mod tests {
         let account = account("round-trip");
 
         SIGNED.write(Scope::User, &account, "token", false).unwrap();
-        let read = SIGNED.read(Scope::User, &account);
+        let read = SIGNED.read(Scope::User, &account, false);
         SIGNED.delete(&account).unwrap();
 
         assert_eq!(read.unwrap().as_deref(), Some("token"));
-        assert_eq!(SIGNED.read(Scope::User, &account).unwrap(), None);
+        assert_eq!(SIGNED.read(Scope::User, &account, false).unwrap(), None);
     }
 
     /// GIVEN a token in an item that trusts the test binary
@@ -217,7 +229,7 @@ mod tests {
         let account = account("silent-read");
         SIGNED.write(Scope::User, &account, "token", false).unwrap();
 
-        let read = UNSIGNED.read(Scope::User, &account);
+        let read = UNSIGNED.read(Scope::User, &account, false);
         SIGNED.delete(&account).unwrap();
 
         assert_eq!(read.unwrap().as_deref(), Some("token"));

@@ -78,7 +78,8 @@ impl Operation {
                 })
             }
             Self::Read { instance } => {
-                let credential = store.read(instance, &ReadRequest::default())?;
+                let request = ReadRequest::default().with_interactive(false);
+                let credential = store.read(instance, &request)?;
                 let (source, machine_id) = match credential.source {
                     Source::MachineOsStore { machine_id } => ("machine_os_store", Some(machine_id)),
                     Source::MachineFile { machine_id } => ("machine_file", Some(machine_id)),

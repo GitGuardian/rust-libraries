@@ -1,7 +1,7 @@
 use std::fmt;
 
 /// What a caller needs from a token in [`CredentialStore::read`](crate::CredentialStore::read).
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ReadRequest {
     /// The scopes the token must grant.
     pub required_scopes: Vec<String>,
@@ -12,6 +12,19 @@ pub struct ReadRequest {
     /// A read returns it in place of any stored token. An empty token counts
     /// as absent.
     pub explicit_token: Option<String>,
+    /// Whether the OS store may ask the user for access to the user token.
+    pub interactive: bool,
+}
+
+impl Default for ReadRequest {
+    fn default() -> Self {
+        Self {
+            required_scopes: Vec::new(),
+            skip_machine_token: false,
+            explicit_token: None,
+            interactive: true,
+        }
+    }
 }
 
 impl ReadRequest {
@@ -32,6 +45,11 @@ impl ReadRequest {
         self.explicit_token = Some(explicit_token.into());
         self
     }
+
+    pub fn with_interactive(mut self, interactive: bool) -> Self {
+        self.interactive = interactive;
+        self
+    }
 }
 
 impl fmt::Debug for ReadRequest {
@@ -39,6 +57,7 @@ impl fmt::Debug for ReadRequest {
         f.debug_struct("ReadRequest")
             .field("required_scopes", &self.required_scopes)
             .field("skip_machine_token", &self.skip_machine_token)
+            .field("interactive", &self.interactive)
             .finish_non_exhaustive()
     }
 }

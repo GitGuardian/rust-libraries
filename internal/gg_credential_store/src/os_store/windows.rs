@@ -37,7 +37,12 @@ impl CredentialManagerStore {
 
     /// Returns the token of `scope` stored for `account`, or `None` if there is
     /// none.
-    pub(crate) fn read(&self, scope: Scope, account: &str) -> Result<Option<String>, Cause> {
+    pub(crate) fn read(
+        &self,
+        scope: Scope,
+        account: &str,
+        _interactive: bool,
+    ) -> Result<Option<String>, Cause> {
         if scope == Scope::Machine {
             return Err(Cause::OsStoreUnavailable(NO_MACHINE_TOKENS.to_owned()));
         }
@@ -246,7 +251,10 @@ mod tests {
             STORE.check_available(Scope::Machine),
             Err(OsStoreErrorReason::Unavailable(NO_MACHINE_TOKENS.to_owned()))
         );
-        assert!(matches!(STORE.read(Scope::Machine, "account"), Err(Cause::OsStoreUnavailable(_))));
+        assert!(matches!(
+            STORE.read(Scope::Machine, "account", false),
+            Err(Cause::OsStoreUnavailable(_))
+        ));
         assert!(matches!(
             STORE.write(Scope::Machine, "account", "token", false),
             Err(Cause::OsStoreUnavailable(_))
@@ -276,11 +284,11 @@ mod tests {
 
         STORE.write(Scope::User, &account, "first", false).unwrap();
         STORE.write(Scope::User, &account, "second", false).unwrap();
-        let read = STORE.read(Scope::User, &account);
+        let read = STORE.read(Scope::User, &account, false);
         STORE.delete(&account).unwrap();
 
         assert_eq!(read.unwrap().as_deref(), Some("second"));
-        assert_eq!(STORE.read(Scope::User, &account).unwrap(), None);
+        assert_eq!(STORE.read(Scope::User, &account, false).unwrap(), None);
     }
 
     /// GIVEN the token of one instance under the plain target
@@ -301,8 +309,8 @@ mod tests {
         let compound = Credential::read(&compound_target(&first))
             .unwrap()
             .map(|credential| credential.user_name);
-        let first_read = STORE.read(Scope::User, &first);
-        let second_read = STORE.read(Scope::User, &second);
+        let first_read = STORE.read(Scope::User, &first, false);
+        let second_read = STORE.read(Scope::User, &second, false);
         STORE.delete(&first).unwrap();
         STORE.delete(&second).unwrap();
 
@@ -324,7 +332,7 @@ mod tests {
         let _live = LIVE.lock().unwrap();
         let account = account("missing");
 
-        assert_eq!(STORE.read(Scope::User, &account).unwrap(), None);
+        assert_eq!(STORE.read(Scope::User, &account, false).unwrap(), None);
         assert!(STORE.delete(&account).is_ok());
     }
 
