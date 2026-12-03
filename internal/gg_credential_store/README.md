@@ -51,8 +51,8 @@ assert_eq!(credential.token, "token");
 ## Machine tokens
 
 A machine token starts with `gg_mat_` and is shared by all users of the device.
-Storing one requires root or administrator rights and, on macOS, a GitGuardian
-code signature. Otherwise `store` fails with `Cause::MachineStoreDenied`.
+Storing one requires root or administrator rights. Otherwise `store` fails with
+`Cause::MachineStoreDenied`.
 
 A machine token is stored in the machine-wide credential store of the operating
 system when it can be used. Otherwise it is written to `machine_credential.yaml`
@@ -80,9 +80,10 @@ A token is stored under the service `ggshield`, with the instance URL as the
 account, as Python `keyring` stores it. On Linux and Windows, this crate and
 ggshield versions that use Python `keyring` read each other's user tokens.
 
-On macOS, only a program with a GitGuardian code signature stores user tokens in
-the keychain. Another program stores them in `auth_config.yaml`, and reads a
-keychain token only if the keychain or the user allows it.
+On macOS, only a program with a GitGuardian code signature stores tokens in a
+keychain. Another program stores user tokens in `auth_config.yaml` and machine
+tokens in `machine_credential.yaml`. It reads a user token from the keychain
+only if the keychain or the user allows it.
 
 ## Reading
 
