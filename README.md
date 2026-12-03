@@ -12,11 +12,12 @@ crates.io.
 | [gg_url](public/gg_url)                             | public   | URL handling for GitGuardian products                  |
 | [gg_fs](public/gg_fs)                               | public   | Filesystem operations with secure, portable defaults   |
 | [gg_credential_store](internal/gg_credential_store) | internal | Storage of GitGuardian tokens on a device              |
+| [gg_machine_info](internal/gg_machine_info)         | internal | Identification of the machine, the user and the OS     |
 | [gitguardian-mock](internal/gitguardian-mock)       | internal | Local mock of the GitGuardian API for end to end tests |
 
-`gg_credential_store` is released through git tags of the form
-`gg_credential_store-v<version>`. `gitguardian-mock` is only used by the tests
-of this repository. It is not tagged.
+`gg_credential_store` and `gg_machine_info` are released through git tags of the
+form `<crate>-v<version>`. `gitguardian-mock` is only used by the tests of this
+repository. It is not tagged.
 
 ## Using a crate
 
