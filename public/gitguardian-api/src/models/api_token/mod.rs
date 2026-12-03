@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::api_token::scope::ApiTokenScope;
@@ -12,7 +12,7 @@ pub mod status;
 pub mod r#type;
 
 /// Details of an API Token.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ApiToken {
     /// Id of API token.
     pub id: Uuid,
@@ -39,7 +39,7 @@ pub struct ApiToken {
 }
 
 /// Details of a freshly created API Token, along with its clear text key.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct CreatedApiToken {
     #[serde(flatten)]
     pub token: ApiToken,

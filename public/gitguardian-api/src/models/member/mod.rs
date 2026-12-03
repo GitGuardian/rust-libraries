@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::models::member::access_level::AccessLevel;
 
@@ -7,7 +7,7 @@ pub mod access_level;
 pub mod ordering;
 
 /// Member of a GitGuardian workspace.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Member {
     pub id: u32,
     pub name: String,

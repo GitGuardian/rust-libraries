@@ -1,7 +1,7 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Secret match within a [`PolicyBreak`](crate::models::policy_break::PolicyBreak).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Match {
     /// Matched string of failure.
     pub r#match: String,

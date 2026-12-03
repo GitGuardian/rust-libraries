@@ -4,7 +4,7 @@ pub mod method;
 pub mod status;
 pub mod token;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::models::endpoint_deployment::action::DeploymentAction;
 use crate::models::endpoint_deployment::config::DeploymentConfig;
@@ -14,14 +14,14 @@ use crate::models::endpoint_deployment::token::DeploymentToken;
 use crate::uuid::Uuid;
 
 /// Desired honeytoken placements for a machine/user.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct EndpointDeployments {
     #[serde(default)]
     pub deployments: Vec<EndpointDeployment>,
 }
 
 /// One desired honeytoken placement returned by the endpoint-deployments POST/GET.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct EndpointDeployment {
     /// Deployment id (use it for the status-update PATCH).
     pub id: Uuid,

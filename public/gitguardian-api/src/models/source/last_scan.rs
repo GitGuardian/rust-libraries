@@ -1,10 +1,10 @@
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::models::source::scan_status::ScanStatus;
 
 /// Latest historical scan of a source.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct LastScan {
     /// Creation date of this historical scan.
     pub date: DateTime<Utc>,

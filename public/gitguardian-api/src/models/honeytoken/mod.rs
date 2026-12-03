@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::custom_tag::CustomTag;
@@ -14,7 +14,7 @@ pub mod tag;
 pub mod r#type;
 
 /// Honeytoken of a GitGuardian workspace.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Honeytoken {
     pub id: Uuid,
     pub name: String,
@@ -50,7 +50,7 @@ pub struct Honeytoken {
 }
 
 /// Honeytoken inserted into a realistic file.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct HoneytokenWithContext {
     pub content: String,
     pub filename: String,

@@ -1,11 +1,11 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::models::diff_kind::DiffKind;
 use crate::models::r#match::Match;
 use crate::models::validity::Validity;
 
 /// Issue found in a scanned [`Document`](crate::models::document::Document).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct PolicyBreak {
     /// Type of detected policy.
     #[serde(rename = "type")]
