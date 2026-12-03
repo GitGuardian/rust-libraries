@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::custom_tag::CustomTag;
@@ -27,7 +27,7 @@ pub mod status;
 pub mod tag;
 
 /// Secret incident detected by the GitGuardian dashboard.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct SecretIncident {
     pub id: u32,
     /// Last trigger date of the incident.

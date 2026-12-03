@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::models::source::health::SourceHealth;
 use crate::models::source::last_scan::LastScan;
@@ -18,7 +18,7 @@ pub mod r#type;
 pub mod visibility;
 
 /// Source known by GitGuardian.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Source {
     pub id: u32,
     pub url: String,

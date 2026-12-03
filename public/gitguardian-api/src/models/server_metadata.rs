@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 const MAXIMUM_PAYLOAD_SIZE: u64 = 2_621_440;
@@ -8,7 +8,7 @@ const MAXIMUM_DOCUMENTS_PER_SCAN: u32 = 20;
 const MAXIMUM_DOCUMENT_SIZE: u32 = 1_048_576;
 
 /// Public metadata of a GitGuardian instance.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ServerMetadata {
     pub version: String,
     #[serde(default)]
@@ -32,7 +32,7 @@ impl ServerMetadata {
 }
 
 /// Limits applied to secret scanning requests.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct SecretScanPreferences {
     /// Largest number of documents in one scan request. It is 20 when the instance does

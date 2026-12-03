@@ -3,13 +3,13 @@ pub mod error_code;
 use std::fmt;
 
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::api_token::scope::ApiTokenScope;
 
 /// An enrolled machine and its new machine access token.
-#[derive(Clone, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct MachineEnrollment {
     /// The clear text key of the new machine access token. Use it in the `Authorization:
     /// Token <key>` header for subsequent calls to the GitGuardian API. It is returned by
