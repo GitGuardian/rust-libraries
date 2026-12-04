@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.3.4...gitguardian-api-v0.4.0) - 2026-12-04
+
+### Fixed
+
+- [**breaking**] sync optional values to what the platform sends
+
 ## [0.3.4](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.3.3...gitguardian-api-v0.3.4) - 2026-12-03
 
 ### Added
