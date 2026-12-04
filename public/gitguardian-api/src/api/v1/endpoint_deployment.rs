@@ -36,7 +36,6 @@ impl MachineInfo {
 #[derive(Clone, Debug, Serialize)]
 struct CustomTagInput<'a> {
     key: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
     value: Option<&'a str>,
 }
 

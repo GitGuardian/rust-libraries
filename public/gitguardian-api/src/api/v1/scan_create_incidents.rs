@@ -32,6 +32,7 @@ struct ScanCreateIncidentsBody<'a> {
 pub struct ScanCreateIncidents {
     /// Identifier of the custom source the incidents are created on.
     pub source_uuid: Uuid,
+    /// Documents to scan. The API refuses a document without a filename.
     pub documents: Vec<Document>,
 }
 

@@ -33,7 +33,8 @@ pub struct SecretIncident {
     /// Last trigger date of the incident.
     pub date: DateTime<Utc>,
     pub detector: Detector,
-    pub secret_id: u32,
+    #[serde(default)]
+    pub secret_id: Option<u32>,
     pub secret_hash: String,
     pub hmsl_hash: String,
     pub gitguardian_url: String,
@@ -72,7 +73,8 @@ pub struct SecretIncident {
     #[serde(default)]
     pub feedback_list: Vec<Feedback>,
     pub incident_name: String,
-    pub risk_score: u32,
+    #[serde(default)]
+    pub risk_score: Option<u32>,
     #[serde(default)]
     pub severity_rule_id: Option<u32>,
     #[serde(default)]

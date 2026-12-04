@@ -20,7 +20,8 @@ pub struct Occurrence {
     pub matches: Vec<OccurrenceMatch>,
     #[serde(default)]
     pub tags: Vec<IncidentTag>,
-    pub incident_name: String,
+    #[serde(default)]
+    pub incident_name: Option<String>,
     #[serde(default)]
     pub sha: Option<String>,
     pub presence: OccurrencePresence,
