@@ -5,9 +5,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct OAuthToken {
     /// The issued personal access token. Use it in the `Authorization: Token
-    /// <access_token>` header for subsequent calls to the GitGuardian API.
-    pub access_token: String,
-    pub token_type: TokenType,
+    /// <access_token>` header for subsequent calls to the GitGuardian API. Older
+    /// self-hosted instances leave it out: use `key` then.
+    #[serde(default)]
+    pub access_token: Option<String>,
+    /// Older self-hosted instances leave it out.
+    #[serde(default)]
+    pub token_type: Option<TokenType>,
     /// Seconds until the access token expires. `null` if the token never expires.
     #[serde(default)]
     pub expires_in: Option<u64>,
@@ -28,7 +32,8 @@ pub struct OAuthToken {
     /// compatibility).
     pub key: String,
     /// `true` if the requested lifetime was capped by a workspace policy and the token
-    /// expires earlier than requested.
+    /// expires earlier than requested. Older self-hosted instances leave it out.
+    #[serde(default)]
     pub expire_at_downsized: bool,
 }
 

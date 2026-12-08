@@ -21,6 +21,7 @@ pub mod team;
 pub mod team_invitation;
 pub mod team_membership;
 pub mod team_source;
+pub mod token;
 
 use url::Url;
 

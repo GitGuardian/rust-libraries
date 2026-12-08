@@ -17,7 +17,7 @@ mod ureq {
             .send(&create_oauth_token())
             .expect("token exchange should succeed");
 
-        assert!(!token.access_token.is_empty());
+        assert!(token.access_token.is_some_and(|token| !token.is_empty()));
         assert!(!token.key.is_empty());
         assert!(!token.scope.is_empty());
     }
@@ -38,7 +38,7 @@ mod reqwest {
             .await
             .expect("token exchange should succeed");
 
-        assert!(!token.access_token.is_empty());
+        assert!(token.access_token.is_some_and(|token| !token.is_empty()));
         assert!(!token.key.is_empty());
     }
 }

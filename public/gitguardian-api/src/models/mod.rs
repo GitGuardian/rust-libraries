@@ -23,4 +23,5 @@ pub mod secret_incident;
 pub mod server_metadata;
 pub mod source;
 pub mod team;
+pub mod token_details;
 pub mod validity;
