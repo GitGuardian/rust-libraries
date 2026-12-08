@@ -9,6 +9,7 @@ pub fn patch(spec: &mut Value) {
     patch_validity_examples(spec);
     patch_metadata_path(spec);
     patch_machine_enrollment_path(spec);
+    patch_endpoint_registration_path(spec);
 }
 
 fn patch_validity_examples(node: &mut Value) {
@@ -161,6 +162,65 @@ fn patch_metadata_path(spec: &mut Value) {
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }),
+    );
+}
+
+fn patch_endpoint_registration_path(spec: &mut Value) {
+    let Some(paths) = spec.get_mut("paths").and_then(Value::as_object_mut) else {
+        return;
+    };
+    if paths.contains_key("/v1/endpoints/registrations") {
+        return;
+    }
+    paths.insert(
+        "/v1/endpoints/registrations".to_owned(),
+        json!({
+            "post": {
+                "summary": "Register an endpoint",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["machine_id", "hostname", "users"],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "machine_id": {"type": "string"},
+                                    "hostname": {"type": "string"},
+                                    "users": {
+                                        "type": "array",
+                                        "maxItems": 200,
+                                        "items": {
+                                            "type": "object",
+                                            "required": ["username"],
+                                            "additionalProperties": false,
+                                            "properties": {"username": {"type": "string"}}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {"description": "Endpoint registered"},
+                    "404": {
+                        "description": "Endpoint registration not available on the workspace",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["detail"],
+                                    "properties": {"detail": {"type": "string"}}
+                                },
+                                "example": {"detail": "Not found."}
                             }
                         }
                     }
