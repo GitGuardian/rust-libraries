@@ -45,7 +45,8 @@ mod ureq {
     fn confirms_endpoint_deployment() {
         let deployment = client(MockServer::shared())
             .send(&confirm_endpoint_deployment())
-            .expect("confirmation should succeed");
+            .expect("confirmation should succeed")
+            .expect("the deployment is returned");
 
         assert!(deployment.status.is_some());
     }
@@ -77,7 +78,8 @@ mod reqwest {
         let deployment = client(MockServer::shared())
             .send(&confirm_endpoint_deployment())
             .await
-            .expect("confirmation should succeed");
+            .expect("confirmation should succeed")
+            .expect("the deployment is returned");
 
         assert!(deployment.status.is_some());
     }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 pub enum DeploymentMethod {
     AwsCredentials,
     AwsConfigProfile,
+    Kubeconfig,
     #[serde(untagged)]
     Other(String),
 }
