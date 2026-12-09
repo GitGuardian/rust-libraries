@@ -43,32 +43,6 @@ impl User {
         Some(unsafe { Self::from_entry(entry.assume_init_ref()) })
     }
 
-    /// Returns the account with the login name `name`, or `None` if there is
-    /// none. Available on Unix only.
-    pub fn from_name(name: &str) -> Option<Self> {
-        let name = CString::new(name).ok()?;
-        let mut entry = MaybeUninit::<libc::passwd>::uninit();
-        let mut buffer = vec![0 as c_char; BUFFER_LENGTH];
-        let mut result = ptr::null_mut();
-        // SAFETY: `name` is NUL-terminated, each pointer is valid for writes,
-        // and the length passed is the length of the buffer.
-        let status = unsafe {
-            libc::getpwnam_r(
-                name.as_ptr(),
-                entry.as_mut_ptr(),
-                buffer.as_mut_ptr(),
-                buffer.len(),
-                &mut result,
-            )
-        };
-        if status != 0 || result.is_null() {
-            return None;
-        }
-        // SAFETY: The call succeeded, so the entry is initialized and its
-        // strings are in `buffer`, which is alive.
-        Some(unsafe { Self::from_entry(entry.assume_init_ref()) })
-    }
-
     /// Returns the account that `entry` describes.
     ///
     /// # Safety
@@ -127,6 +101,30 @@ pub(super) fn current_name() -> Option<String> {
     }
     let name = CStr::from_bytes_until_nul(&buffer).ok()?;
     (!name.is_empty()).then(|| name.to_string_lossy().into_owned())
+}
+
+pub(super) fn from_name(name: &str) -> Option<User> {
+    let name = CString::new(name).ok()?;
+    let mut entry = MaybeUninit::<libc::passwd>::uninit();
+    let mut buffer = vec![0 as c_char; BUFFER_LENGTH];
+    let mut result = ptr::null_mut();
+    // SAFETY: `name` is NUL-terminated, each pointer is valid for writes, and
+    // the length passed is the length of the buffer.
+    let status = unsafe {
+        libc::getpwnam_r(
+            name.as_ptr(),
+            entry.as_mut_ptr(),
+            buffer.as_mut_ptr(),
+            buffer.len(),
+            &mut result,
+        )
+    };
+    if status != 0 || result.is_null() {
+        return None;
+    }
+    // SAFETY: The call succeeded, so the entry is initialized and its strings
+    // are in `buffer`, which is alive.
+    Some(unsafe { User::from_entry(entry.assume_init_ref()) })
 }
 
 pub(super) fn all() -> Vec<User> {
@@ -205,13 +203,5 @@ mod tests {
 
         assert_eq!(by_uid, Some(current.clone()));
         assert_eq!(by_name, Some(current));
-    }
-
-    /// GIVEN a login name that no account has
-    /// WHEN the account is looked up
-    /// THEN there is none
-    #[test]
-    fn unknown_name_is_not_found() {
-        assert_eq!(User::from_name("gg-machine-info-no-such-user"), None);
     }
 }

@@ -39,6 +39,13 @@ pub(super) fn current_name() -> Option<String> {
     current().name
 }
 
+pub(super) fn from_name(name: &str) -> Option<User> {
+    let name = name.to_lowercase();
+    all()
+        .into_iter()
+        .find(|user| user.name.as_ref().is_some_and(|candidate| candidate.to_lowercase() == name))
+}
+
 pub(super) fn all() -> Vec<User> {
     Locations::from_env::<OsString, OsString>([])
         .homes()
@@ -76,5 +83,17 @@ mod tests {
         let name = User::current().name.unwrap().to_lowercase();
 
         assert!(expected.ends_with(&format!(r"\{name}")), "{expected} and {name}");
+    }
+
+    /// GIVEN the user that runs the test
+    /// WHEN the account is looked up by its name in upper case
+    /// THEN it is the account with the home directory of that user
+    #[test]
+    fn current_user_is_found_by_name_ignoring_case() {
+        let current = User::current();
+
+        let found = User::from_name(&current.name.as_deref().unwrap().to_uppercase());
+
+        assert_eq!(found.and_then(|user| user.home), current.home);
     }
 }

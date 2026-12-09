@@ -44,6 +44,13 @@ impl User {
             .unwrap_or_else(|| UNKNOWN_NAME.to_owned())
     }
 
+    /// Returns the account with the login name `name`, or `None` if there is
+    /// none. On Windows the name is compared, ignoring case, with the names of
+    /// [`User::all`].
+    pub fn from_name(name: &str) -> Option<Self> {
+        imp::from_name(name)
+    }
+
     /// Returns the user accounts of this machine.
     ///
     /// # Platform-specific behavior
@@ -99,6 +106,14 @@ mod tests {
 
         assert!(current.home.is_some());
         assert!(users.iter().any(|user| user.home == current.home));
+    }
+
+    /// GIVEN a login name that no account has
+    /// WHEN the account is looked up
+    /// THEN there is none
+    #[test]
+    fn unknown_name_is_not_found() {
+        assert_eq!(User::from_name("gg-machine-info-no-such-user"), None);
     }
 
     /// GIVEN the variable that asks for it, in a child process
