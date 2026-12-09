@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.4.0...gitguardian-client-v0.5.0) - 2026-12-09
+
+### Added
+
+- *(gitguardian-api)* [**breaking**] support kubeconfig honeytokens in endpoint deployments
+- *(gitguardian-api)* add endpoint registration
+- *(gitguardian-api)* [**breaking**] add GET /v1/token and fix the OAuth token exchange for ggshield login
+
+### Other
+
+- Merge pull request #77 from GitGuardian/alanthouvenin/END-1887/migrate-machine-setup
+
 ## [0.3.2](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.3.1...gitguardian-client-v0.3.2) - 2026-12-02
 
 ### Added
