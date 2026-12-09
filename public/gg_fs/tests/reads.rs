@@ -5,8 +5,8 @@ use std::io::Read;
 use std::time::{Duration, UNIX_EPOCH};
 
 use gg_fs::{
-    Cause, DEFAULT_READ_CAP, File, MetadataExt, OpenOptions, ReadOptions, Trust, is_binary,
-    is_binary_bytes, metadata, read, read_to_string, read_with,
+    Cause, DEFAULT_READ_CAP, File, MetadataExt, OpenOptions, ReadOptions, Trust,
+    has_binary_extension, is_binary, is_binary_bytes, metadata, read, read_to_string, read_with,
 };
 #[cfg(unix)]
 use gg_fs::{MetadataOptions, metadata_with};
@@ -146,12 +146,15 @@ fn trusted_read_does_not_follow_symlinks() {
 
 /// GIVEN paths with known binary extensions in mixed case
 /// WHEN they are classified
-/// THEN each is binary without being opened
+/// THEN each has a binary extension and is binary without being opened
 #[test]
 fn binary_detection_by_extension() {
     for name in ["image.PNG", "archive.Tar.Gz", "lib.dll", "doc.pdf", "db.sqlite", "x.ZIP"] {
-        assert!(is_binary(format!("/does/not/exist/{name}")).unwrap(), "{name}");
+        let path = format!("/does/not/exist/{name}");
+        assert!(has_binary_extension(&path), "{name}");
+        assert!(is_binary(&path).unwrap(), "{name}");
     }
+    assert!(!has_binary_extension("/does/not/exist/notes.txt"));
 }
 
 /// GIVEN files with a text extension
