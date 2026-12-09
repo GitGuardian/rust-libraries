@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/GitGuardian/rust-libraries/compare/gg_fs-v0.4.0...gg_fs-v0.4.1) - 2026-12-09
+
+### Other
+
+- update windows-sys to 0.101
+
 ## [0.4.0](https://github.com/GitGuardian/rust-libraries/compare/gg_fs-v0.3.0...gg_fs-v0.4.0) - 2026-11-19
 
 ### Added

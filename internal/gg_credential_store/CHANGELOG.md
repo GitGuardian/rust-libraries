@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.1...gg_credential_store-v0.2.2) - 2026-12-09
+
+### Other
+
+- update windows-sys to 0.101
+
 ## [0.2.1](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.0...gg_credential_store-v0.2.1) - 2026-12-03
 
 ### Fixed

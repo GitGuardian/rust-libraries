@@ -818,12 +818,12 @@ dependencies = [
 
 [[package]]
 name = "gg_credential_store"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "chrono",
  "core-foundation",
  "core-foundation-sys",
- "gg_fs 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "gg_fs 0.4.0",
  "gg_url 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "secret-service",
  "security-framework-sys",
@@ -848,20 +848,6 @@ dependencies = [
 [[package]]
 name = "gg_fs"
 version = "0.4.0"
-dependencies = [
- "ignore",
- "libc",
- "regex",
- "sha2 0.10.9",
- "tempfile",
- "thiserror",
- "tracing",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "gg_fs"
-version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dde345c4e9facaf954076146d82b04e50edb8c36b400bdd2751e45ad1d4f67e0"
 dependencies = [
@@ -875,11 +861,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "gg_fs"
+version = "0.4.1"
+dependencies = [
+ "ignore",
+ "libc",
+ "regex",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "gg_machine_info"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "core-foundation",
- "gg_fs 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "gg_fs 0.4.0",
  "libc",
  "thiserror",
  "uuid",
