@@ -2,6 +2,8 @@ mod support;
 
 use std::fs;
 use std::io::Read;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::time::{Duration, UNIX_EPOCH};
 
 use gg_fs::{
@@ -54,6 +56,34 @@ fn read_capped_rejects_file_over_cap() {
     assert!(matches!(err.cause(), Cause::TooLarge { size: 10, cap: 9 }));
     assert_eq!(err.path(), file);
     assert!(err.to_string().contains("10 bytes exceeds the 9 byte limit"));
+}
+
+/// GIVEN a file larger than the cap
+/// WHEN it is read with a cap that stops the read
+/// THEN the bytes up to the cap are returned
+#[test]
+fn read_stopped_at_cap_returns_the_start_of_the_file() {
+    let scratch = Scratch::new();
+    let file = scratch.write("a.txt", "0123456789");
+    let options = ReadOptions { cap: 4, stop_at_cap: true, ..ReadOptions::default() };
+
+    assert_eq!(read_with(&file, &options).unwrap(), b"0123");
+}
+
+/// GIVEN a file larger than the cap that the group or others can write
+/// WHEN it is read with a trust requirement and a cap that stops the read
+/// THEN the file is refused as untrusted
+#[cfg(unix)]
+#[test]
+fn read_stopped_at_cap_checks_trust() {
+    let scratch = Scratch::new();
+    let file = scratch.write("a.txt", "0123456789");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).unwrap();
+    let options = ReadOptions { cap: 4, stop_at_cap: true, trust: Trust::Caller };
+
+    let err = read_with(&file, &options).unwrap_err();
+
+    assert!(matches!(err.cause(), Cause::Untrusted(_)));
 }
 
 /// GIVEN the default options

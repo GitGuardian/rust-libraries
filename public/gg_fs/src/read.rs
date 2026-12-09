@@ -18,6 +18,10 @@ pub struct ReadOptions {
     /// The largest file, in bytes, that is read. Larger files fail with
     /// [`Cause::TooLarge`]. Defaults to [`DEFAULT_READ_CAP`].
     pub cap: u64,
+    /// Whether a file larger than `cap` gives its first `cap` bytes instead of
+    /// [`Cause::TooLarge`]. A string read fails if the cut splits a character,
+    /// so decoding the bytes lossily is the caller's job. Defaults to `false`.
+    pub stop_at_cap: bool,
     /// The [`Trust`] the file must satisfy, checked on the open file. Defaults
     /// to [`Trust::Unchecked`].
     pub trust: Trust,
@@ -26,7 +30,7 @@ pub struct ReadOptions {
 impl Default for ReadOptions {
     /// Returns options with the default cap and no trust requirement.
     fn default() -> Self {
-        Self { cap: DEFAULT_READ_CAP, trust: Trust::Unchecked }
+        Self { cap: DEFAULT_READ_CAP, stop_at_cap: false, trust: Trust::Unchecked }
     }
 }
 
@@ -47,7 +51,8 @@ pub fn read(path: impl AsRef<Path>) -> Result<Vec<u8>> {
 /// # Errors
 ///
 /// This function will return an error in the situations of [`read`], and if
-/// the file does not satisfy `options.trust`.
+/// the file does not satisfy `options.trust`. If `options.stop_at_cap` is set,
+/// a file larger than the cap is cut instead.
 pub fn read_with(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Vec<u8>> {
     let path = path.as_ref();
     let unchecked = options.trust == Trust::Unchecked;
@@ -56,7 +61,12 @@ pub fn read_with(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Vec<u8
     if !unchecked {
         trust::verify(&file, path, &options.trust)?;
     }
-    read_capped(&mut file, options.cap)
+    if !options.stop_at_cap {
+        return read_capped(&mut file, options.cap);
+    }
+    let mut contents = Vec::new();
+    (&mut file).take(options.cap).read_to_end(&mut contents).context(OP, path)?;
+    Ok(contents)
 }
 
 /// Reads the entire contents of a file into a string.
