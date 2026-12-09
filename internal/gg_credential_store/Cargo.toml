@@ -30,8 +30,9 @@ core-foundation-sys = "0.8"
 security-framework-sys = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-secret-service = { version = "5", default-features = false, features = ["rt-async-io-crypto-rust"] }
-zbus = { version = "5", default-features = false, features = ["blocking-api"] }
+futures-util = { version = "0.3", default-features = false }
+secret-service = { version = "6", features = ["crypto-rust"] }
+zbus = { version = "6", default-features = false, features = ["default-rt"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
