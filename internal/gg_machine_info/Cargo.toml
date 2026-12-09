@@ -1,6 +1,6 @@
 [package]
 name = "gg_machine_info"
-version = "0.1.0"
+version = "0.1.1"
 description = "Identification of the machine, the user and the operating system"
 readme = "README.md"
 keywords = ["gitguardian", "machine-id", "hostname", "os"]
