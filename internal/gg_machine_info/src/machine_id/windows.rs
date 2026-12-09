@@ -10,6 +10,14 @@ const SYSTEM_INFORMATION: u8 = 1;
 const END_OF_TABLE: u8 = 127;
 const UUID_OFFSET: usize = 8;
 const UUID_LENGTH: usize = 16;
+const PLACEHOLDERS: [u128; 6] = [
+    0,
+    u128::MAX,
+    0x0300_0200_0400_0500_0006_0007_0008_0009,
+    0x0302_0100_0504_0706_0809_0a0b_0c0d_0e0f,
+    0x1000_0000_0000_8000_0040_0000_0000_0000,
+    0xfefe_fefe_fefe_fefe_fefe_fefe_fefe_fefe,
+];
 
 impl MachineId {
     pub(super) fn from_operating_system() -> Option<Self> {
@@ -39,7 +47,10 @@ impl MachineId {
                 let formatted = structures.get(..length)?;
                 let bytes = formatted.get(UUID_OFFSET..UUID_OFFSET + UUID_LENGTH)?;
                 let uuid = Uuid::from_bytes_le(bytes.try_into().ok()?);
-                return Some(Self(uuid.to_string())).filter(|id| !id.is_placeholder());
+                if PLACEHOLDERS.contains(&uuid.as_u128()) {
+                    return None;
+                }
+                return Some(Self(uuid.to_string()));
             }
             let strings = structures.get(length..)?;
             let end = strings.windows(2).position(|pair| pair == [0, 0])?;
@@ -50,6 +61,7 @@ impl MachineId {
 
 #[cfg(test)]
 mod tests {
+    use std::env;
     use std::process::Command;
 
     use yare::parameterized;
@@ -80,15 +92,29 @@ mod tests {
 
     /// GIVEN raw SMBIOS data with a system UUID
     /// WHEN the identifier is read from it
-    /// THEN the first three fields are read as little endian, and a
-    /// placeholder gives no identifier
+    /// THEN the first three fields are read as little endian
+    #[test]
+    fn identifier_is_the_system_uuid() {
+        let id = MachineId::from_firmware_table(&table(UUID));
+
+        assert_eq!(id, Some(MachineId::from("33221100-5544-7766-8899-aabbccddeeff")));
+    }
+
+    /// GIVEN raw SMBIOS data whose system UUID is a placeholder
+    /// WHEN the identifier is read from it
+    /// THEN there is none
     #[parameterized(
-        uuid = { UUID, Some("33221100-5544-7766-8899-aabbccddeeff") },
-        all_zero = { [0; 16], None },
-        all_ones = { [0xff; 16], None },
+        all_zeros = { "00000000-0000-0000-0000-000000000000" },
+        all_fs_upper = { "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" },
+        ami_default = { "03000200-0400-0500-0006-000700080009" },
+        scrambled = { "03020100-0504-0706-0809-0a0b0c0d0e0f" },
+        one_zeros = { "10000000-0000-8000-0040-000000000000" },
+        fefe_windows = { "FEFEFEFE-FEFE-FEFE-FEFE-FEFEFEFEFEFE" },
     )]
-    fn identifier_is_the_system_uuid(uuid: [u8; 16], expected: Option<&str>) {
-        assert_eq!(MachineId::from_firmware_table(&table(uuid)), expected.map(MachineId::from));
+    fn placeholder_gives_no_identifier(placeholder: &str) {
+        let uuid = Uuid::parse_str(placeholder).unwrap().to_bytes_le();
+
+        assert_eq!(MachineId::from_firmware_table(&table(uuid)), None);
     }
 
     /// GIVEN raw SMBIOS data without system information
@@ -112,12 +138,12 @@ mod tests {
         assert_eq!(MachineId::from_firmware_table(&table), None);
     }
 
-    /// GIVEN this machine
-    /// WHEN the identifier is read from the operating system
-    /// THEN it is the UUID that WMI reports, in lowercase
+    /// GIVEN a machine whose firmware reports a UUID through WMI
+    /// WHEN the identifier of the machine is read
+    /// THEN it is that UUID normalized as ggshield does, or none for a placeholder
     #[test]
     fn identifier_is_the_uuid_that_wmi_reports() {
-        let system_root = std::env::var("SystemRoot").unwrap();
+        let system_root = env::var("SystemRoot").unwrap();
         let output =
             Command::new(format!(r"{system_root}\System32\WindowsPowerShell\v1.0\powershell.exe"))
                 .args([
@@ -127,9 +153,20 @@ mod tests {
                 ])
                 .output()
                 .unwrap();
-        let uuid = String::from_utf8(output.stdout).unwrap().trim().to_ascii_lowercase();
-        let expected = Some(MachineId::from(uuid)).filter(|id| !id.is_placeholder());
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let stripped = stdout.trim().replace("urn:", "").replace("uuid:", "");
+        let hex = stripped.trim_matches(['{', '}']).replace('-', "");
+        let Some(uuid) = Uuid::try_parse(&hex).ok().filter(|_| hex.len() == 32) else {
+            return;
+        };
+        if PLACEHOLDERS.contains(&uuid.as_u128()) {
+            assert_eq!(MachineId::from_operating_system(), None);
+            return;
+        }
+        let expected = MachineId::from(uuid.to_string());
 
-        assert_eq!(MachineId::from_operating_system(), expected);
+        assert_eq!(MachineId::from_operating_system(), Some(expected.clone()));
+        assert_eq!(MachineId::current(), expected);
     }
 }

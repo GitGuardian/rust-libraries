@@ -6,8 +6,7 @@ const PATHS: [&str; 3] =
 impl MachineId {
     pub(super) fn from_operating_system() -> Option<Self> {
         PATHS.iter().find_map(|path| {
-            Self::from_first_line(&gg_fs::read_to_string(path).ok()?)
-                .filter(|id| !id.is_placeholder())
+            Self::from_first_line(&String::from_utf8_lossy(&gg_fs::read(path).ok()?))
         })
     }
 }

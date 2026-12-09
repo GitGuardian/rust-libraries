@@ -51,7 +51,6 @@ impl MachineId {
         // SAFETY: `property` is not null and this function owns it.
         let property = unsafe { CFType::wrap_under_create_rule(property) };
         Self::from_first_line(&property.downcast_into::<CFString>()?.to_string())
-            .filter(|id| !id.is_placeholder())
     }
 }
 
