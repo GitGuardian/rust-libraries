@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.5.0...gitguardian-client-v0.5.1) - 2026-12-09
+
+### Other
+
+- raise the minimum Rust version to 1.89
+
 ## [0.5.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.4.0...gitguardian-client-v0.5.0) - 2026-12-09
 
 ### Added

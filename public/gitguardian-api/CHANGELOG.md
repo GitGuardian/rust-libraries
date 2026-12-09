@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.5.0...gitguardian-api-v0.5.1) - 2026-12-09
+
+### Added
+
+- add POST /v1/token/revoke
+
+### Other
+
+- raise the minimum Rust version to 1.89
+
 ## [0.5.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.4.0...gitguardian-api-v0.5.0) - 2026-12-09
 
 ### Added
