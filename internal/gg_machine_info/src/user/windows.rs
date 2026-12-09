@@ -16,7 +16,7 @@ pub(super) fn current() -> User {
     let mut full_name_length = 1024;
     // SAFETY: `full_name_length` is the length of the buffer.
     let has_full_name =
-        unsafe { GetUserNameExW(NameDisplay, full_name.as_mut_ptr(), &mut full_name_length) };
+        unsafe { GetUserNameExW(NameDisplay, full_name.as_mut_ptr(), &mut full_name_length) } != 0;
     let name_length = usize::try_from(name_length).unwrap_or_default().saturating_sub(1);
     let full_name_length = usize::try_from(full_name_length).unwrap_or_default();
     User {
