@@ -10,7 +10,8 @@ pub struct Hostname(String);
 
 impl Hostname {
     /// Returns the hostname of this machine, or `None` if it cannot be
-    /// determined.
+    /// determined. On Windows it is the `COMPUTERNAME` variable, without
+    /// surrounding spaces, when that is not blank.
     pub fn current() -> Option<Self> {
         imp::current().filter(|hostname| !hostname.0.is_empty())
     }
@@ -38,7 +39,7 @@ impl fmt::Display for Hostname {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::process::Command;
 
