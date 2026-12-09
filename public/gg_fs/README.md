@@ -272,6 +272,26 @@ assert!(join(base.path(), "../escape").is_err());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
+## Executables
+
+`find_executable` returns the absolute path of a program in the directories of
+`PATH`. The current directory is searched only when an entry of `PATH` names
+it. `find_executable_with` takes the directories to search.
+
+```rust
+use std::io::ErrorKind;
+
+use gg_fs::temp::TempDir;
+use gg_fs::{FindOptions, find_executable_with};
+
+let empty = TempDir::new("readme-executables-")?;
+let options = FindOptions { path: Some(empty.path().into()) };
+
+let err = find_executable_with("tool", &options).unwrap_err();
+assert_eq!(err.kind(), ErrorKind::NotFound);
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
 ## Locations
 
 `Locations` resolves the home, configuration, cache and state directories from

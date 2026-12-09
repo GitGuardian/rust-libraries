@@ -48,6 +48,7 @@ dir/        create_dir_all*              unix windows
 edit/       Edit, Replacement            unix windows
 write/      write*, WriteOptions         unix windows
 lock/       FileLock                     unix windows
+executable/ find_executable*             unix windows
 temp/       TempDir, TempFile            unix windows
 walk/       walk*, WalkOptions           linux macos windows
 locations/  Locations, Dir               unix linux macos windows
