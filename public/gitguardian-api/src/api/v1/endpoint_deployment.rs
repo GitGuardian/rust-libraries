@@ -43,6 +43,8 @@ struct CustomTagInput<'a> {
 #[derive(Clone, Debug, Serialize)]
 struct CreateEndpointDeploymentBody<'a> {
     machine_info: &'a MachineInfo,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    deployment_type: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     method: Option<DeploymentMethod>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -63,6 +65,8 @@ struct CreateEndpointDeploymentBody<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CreateEndpointDeployment {
     pub machine_info: MachineInfo,
+    /// Honeytoken type, such as `aws` or `kubeconfig`. Optional; defaults to `aws`.
+    pub deployment_type: Option<String>,
     /// Placement method. Optional; defaults to the type's default.
     pub method: Option<DeploymentMethod>,
     /// Optional per-call override of the placement config.
@@ -77,6 +81,7 @@ impl CreateEndpointDeployment {
     pub fn new(machine_info: MachineInfo) -> Self {
         Self {
             machine_info,
+            deployment_type: None,
             method: None,
             config: None,
             description: None,
@@ -94,6 +99,7 @@ impl ApiCall for CreateEndpointDeployment {
             config.request(Method::POST, &url),
             &CreateEndpointDeploymentBody {
                 machine_info: &self.machine_info,
+                deployment_type: self.deployment_type.as_deref(),
                 method: self.method.clone(),
                 config: self.config.as_ref(),
                 description: self.description.as_deref(),
@@ -163,7 +169,8 @@ struct ConfirmEndpointDeploymentBody {
 
 /// Confirm a honeytoken endpoint deployment.
 ///
-/// `PATCH /v1/honeytokens/endpoint-deployments/{id}`, answering `200` Deployment updated,
+/// `PATCH /v1/honeytokens/endpoint-deployments/{id}`, answering `200` Deployment updated
+/// (or `204` without the deployment),
 /// `400` Invalid data, `401` Invalid API key, `403` Forbidden Call, `404` Resource not
 /// found or `503` API under maintenance.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,7 +187,7 @@ impl ConfirmEndpointDeployment {
 }
 
 impl ApiCall for ConfirmEndpointDeployment {
-    type Output = EndpointDeployment;
+    type Output = Option<EndpointDeployment>;
 
     fn build(&self, config: &ApiConfig) -> Result<Request<Bytes>, BuildError> {
         let url = config.v1_endpoint(&format!("honeytokens/endpoint-deployments/{}", self.id))?;
@@ -191,6 +198,9 @@ impl ApiCall for ConfirmEndpointDeployment {
     }
 
     fn parse(&self, response: Response<Bytes>) -> Result<Self::Output, ApiError> {
-        expect_json(response, StatusCode::OK)
+        if response.status() == StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        expect_json(response, StatusCode::OK).map(Some)
     }
 }

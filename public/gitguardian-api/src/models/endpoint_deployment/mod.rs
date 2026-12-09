@@ -11,12 +11,10 @@ use crate::models::endpoint_deployment::config::DeploymentConfig;
 use crate::models::endpoint_deployment::method::DeploymentMethod;
 use crate::models::endpoint_deployment::status::DeploymentStatus;
 use crate::models::endpoint_deployment::token::DeploymentToken;
-use crate::uuid::Uuid;
 
 /// Desired honeytoken placements for a machine/user.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct EndpointDeployments {
-    #[serde(default)]
     pub deployments: Vec<EndpointDeployment>,
 }
 
@@ -24,7 +22,7 @@ pub struct EndpointDeployments {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct EndpointDeployment {
     /// Deployment id (use it for the status-update PATCH).
-    pub id: Uuid,
+    pub id: String,
     #[serde(rename = "type", default)]
     pub deployment_type: Option<String>,
     /// Placement method (sibling discriminator) — drives how the client materializes

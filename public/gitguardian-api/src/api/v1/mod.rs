@@ -1,6 +1,7 @@
 pub mod api_token;
 pub mod custom_host;
 pub mod endpoint_deployment;
+pub mod endpoint_registration;
 pub mod health;
 pub mod honeytoken;
 pub mod honeytoken_prefix;

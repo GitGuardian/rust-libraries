@@ -6,6 +6,7 @@ use gitguardian_api::api::v1::custom_host::ListDetectorCustomHosts;
 use gitguardian_api::api::v1::endpoint_deployment::{
     ConfirmEndpointDeployment, CreateEndpointDeployment, ListEndpointDeployments, MachineInfo,
 };
+use gitguardian_api::api::v1::endpoint_registration::{EndpointUser, RegisterEndpoint};
 use gitguardian_api::api::v1::health::CheckHealth;
 use gitguardian_api::api::v1::honeytoken::CreateHoneytoken;
 use gitguardian_api::api::v1::honeytoken_prefix::CheckHoneytokenPrefixes;
@@ -308,6 +309,14 @@ pub fn list_endpoint_deployments() -> ListEndpointDeployments {
 
 pub fn confirm_endpoint_deployment() -> ConfirmEndpointDeployment {
     ConfirmEndpointDeployment::new(DEPLOYMENT_ID, DeploymentStatus::Planted)
+}
+
+pub fn register_endpoint() -> RegisterEndpoint {
+    RegisterEndpoint::new(
+        MACHINE_ID,
+        "alice-laptop",
+        vec![EndpointUser::new(USERNAME), EndpointUser::new("bob")],
+    )
 }
 
 pub fn list_api_tokens() -> ListApiTokens {

@@ -5,6 +5,7 @@ mod common;
 mod api_token;
 mod custom_host;
 mod endpoint_deployment;
+mod endpoint_registration;
 mod headers;
 mod health;
 mod honeytoken;
