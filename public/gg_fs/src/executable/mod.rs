@@ -33,8 +33,9 @@ pub fn find_executable(name: impl AsRef<OsStr>) -> Result<PathBuf> {
 /// directories of `options.path`.
 ///
 /// Empty entries are skipped, so the current directory is searched only when
-/// an entry names it. On Windows, `name` is tried with each extension of
-/// `PATHEXT`, unless it already has one of them.
+/// an entry names it. On Windows, a `name` without an extension of `PATHEXT`
+/// is tried with each of them, and the path returned spells the extension as
+/// `PATHEXT` does. A `name` with one of them is searched as it is.
 ///
 /// # Errors
 ///

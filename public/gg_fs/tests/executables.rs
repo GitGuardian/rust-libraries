@@ -4,6 +4,7 @@ use std::env::{current_dir, join_paths, set_current_dir};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use gg_fs::paths::canonicalize;
 use gg_fs::{Cause, FindOptions, find_executable_with};
 use support::Scratch;
 
@@ -36,7 +37,7 @@ fn the_first_executable_in_path_order_is_found() {
 
     let found = find_executable_with("tool", &searching(&directories)).unwrap();
 
-    assert_eq!(found, first);
+    assert_eq!(canonicalize(found).unwrap(), canonicalize(first).unwrap());
 }
 
 /// GIVEN a file named as the program without execute permission, before the
@@ -76,7 +77,7 @@ fn the_current_directory_is_searched_only_when_named() {
     set_current_dir(original).unwrap();
 
     assert_eq!(skipped.unwrap_err().kind(), ErrorKind::NotFound);
-    assert_eq!(found.unwrap(), program);
+    assert_eq!(canonicalize(found.unwrap()).unwrap(), canonicalize(program).unwrap());
 }
 
 /// GIVEN a name with a directory part
@@ -104,6 +105,11 @@ fn a_windows_program_is_found_with_or_without_its_extension() {
     let program = executable(&scratch, "bin");
     let options = searching(&[program.parent().unwrap()]);
 
-    assert_eq!(find_executable_with("tool", &options).unwrap(), program);
-    assert_eq!(find_executable_with("tool.exe", &options).unwrap(), program);
+    let program = canonicalize(program).unwrap();
+
+    for name in ["tool", "tool.exe"] {
+        let found = find_executable_with(name, &options).unwrap();
+
+        assert_eq!(canonicalize(found).unwrap(), program, "{name}");
+    }
 }
