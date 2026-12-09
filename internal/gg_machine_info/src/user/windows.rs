@@ -35,6 +35,10 @@ pub(super) fn current() -> User {
     }
 }
 
+pub(super) fn current_name() -> Option<String> {
+    current().name
+}
+
 pub(super) fn all() -> Vec<User> {
     Locations::from_env::<OsString, OsString>([])
         .homes()

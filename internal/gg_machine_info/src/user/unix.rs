@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::ffi::{CStr, CString, OsStr, c_char};
+use std::ffi::{CStr, CString, OsStr, c_char, c_int};
 use std::mem::MaybeUninit;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
@@ -9,8 +9,13 @@ use std::sync::Mutex;
 use super::User;
 
 const BUFFER_LENGTH: usize = 16 * 1024;
+const LOGIN_NAME_LENGTH: usize = 256;
 
 static LISTING: Mutex<()> = Mutex::new(());
+
+unsafe extern "C" {
+    fn getlogin_r(name: *mut c_char, size: libc::size_t) -> c_int;
+}
 
 impl User {
     /// Returns the account with the id `uid`, or `None` if there is none.
@@ -106,6 +111,22 @@ pub(super) fn current() -> User {
         home: None,
         shell: None,
     })
+}
+
+pub(super) fn current_name() -> Option<String> {
+    // SAFETY: `getuid` has no preconditions.
+    let uid = unsafe { libc::getuid() };
+    if let Some(name) = User::from_uid(uid).and_then(|user| user.name) {
+        return Some(name);
+    }
+    let mut buffer = [0u8; LOGIN_NAME_LENGTH];
+    // SAFETY: The length passed is the length of the buffer.
+    let status = unsafe { getlogin_r(buffer.as_mut_ptr().cast(), buffer.len()) };
+    if status != 0 {
+        return None;
+    }
+    let name = CStr::from_bytes_until_nul(&buffer).ok()?;
+    (!name.is_empty()).then(|| name.to_string_lossy().into_owned())
 }
 
 pub(super) fn all() -> Vec<User> {
