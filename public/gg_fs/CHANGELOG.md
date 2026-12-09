@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/GitGuardian/rust-libraries/compare/gg_fs-v0.4.1...gg_fs-v0.5.0) - 2026-12-09
+
+### Added
+
+- add find_executable
+- make has_binary_extension public
+- [**breaking**] add the stop_at_cap read option
+
+### Other
+
+- Merge pull request #85 from GitGuardian/6d7a/gg-fs-stop-at-cap
+- accept the PATHEXT spelling of found executables
+
 ## [0.4.1](https://github.com/GitGuardian/rust-libraries/compare/gg_fs-v0.4.0...gg_fs-v0.4.1) - 2026-12-09
 
 ### Other
