@@ -60,8 +60,11 @@ pub fn is_binary_bytes(head: &[u8]) -> bool {
     !TEXT_BOMS.iter().any(|bom| head.starts_with(bom)) && head.contains(&0)
 }
 
-fn has_binary_extension(path: &Path) -> bool {
-    path.extension().and_then(OsStr::to_str).is_some_and(|extension| {
+/// Returns `true` if the extension of `path` is the one of a binary format.
+///
+/// The extension is compared without case. The file is not opened.
+pub fn has_binary_extension(path: impl AsRef<Path>) -> bool {
+    path.as_ref().extension().and_then(OsStr::to_str).is_some_and(|extension| {
         BINARY_EXTENSIONS.iter().any(|b| b.eq_ignore_ascii_case(extension))
     })
 }

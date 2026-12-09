@@ -22,7 +22,7 @@ pub mod locations;
 pub mod paths;
 pub mod temp;
 
-pub use binary::{is_binary, is_binary_bytes};
+pub use binary::{has_binary_extension, is_binary, is_binary_bytes};
 pub use dir::{DirOptions, create_dir_all, create_dir_all_with};
 pub use edit::{Edit, Replacement};
 pub use error::{Cause, Error, Result, ResultExt, UntrustedReason};
