@@ -3,7 +3,7 @@ use http::{Method, Request, Response, StatusCode};
 
 use crate::error::{ApiError, BuildError};
 use crate::models::token_details::TokenDetails;
-use crate::util::json::expect_json;
+use crate::util::json::{expect_json, expect_no_content};
 use crate::{ApiCall, ApiConfig};
 
 /// Retrieve details of the API key the call is authenticated with.
@@ -23,6 +23,30 @@ impl ApiCall for RetrieveTokenDetails {
 
     fn parse(&self, response: Response<Bytes>) -> Result<Self::Output, ApiError> {
         expect_json(response, StatusCode::OK)
+    }
+}
+
+/// Revoke the API key the call is authenticated with.
+///
+/// A service account token or a machine access token cannot revoke itself, so the call
+/// fails for them.
+///
+/// `POST /v1/token/revoke`, answering `204` Token revoked, `401` Invalid API key or `403`
+/// The token cannot revoke itself. The public OpenAPI specification does not document
+/// this endpoint.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct RevokeToken;
+
+impl ApiCall for RevokeToken {
+    type Output = ();
+
+    fn build(&self, config: &ApiConfig) -> Result<Request<Bytes>, BuildError> {
+        let url = config.v1_endpoint("token/revoke")?;
+        Ok(config.request(Method::POST, &url).body(Bytes::new())?)
+    }
+
+    fn parse(&self, response: Response<Bytes>) -> Result<Self::Output, ApiError> {
+        expect_no_content(response, StatusCode::NO_CONTENT)
     }
 }
 
@@ -101,5 +125,52 @@ mod tests {
         assert!(
             matches!(error, ApiError::Status { status, .. } if status == StatusCode::UNAUTHORIZED)
         );
+    }
+
+    /// GIVEN an API key
+    /// WHEN building the revocation request
+    /// THEN it is an empty `POST /v1/token/revoke` authenticated with the key
+    #[test]
+    fn builds_the_revocation_request() {
+        let config = ApiConfig::new("key").expect("config");
+
+        let request = RevokeToken.build(&config).expect("request");
+
+        assert_eq!(request.method(), Method::POST);
+        assert_eq!(request.uri(), "https://api.gitguardian.com/v1/token/revoke");
+        assert_eq!(request.headers()[AUTHORIZATION], "Token key");
+        assert!(request.body().is_empty());
+    }
+
+    /// GIVEN the `204` answer of `POST /v1/token/revoke`
+    /// WHEN parsing it
+    /// THEN the revocation succeeds
+    #[test]
+    fn accepts_the_revocation() {
+        RevokeToken.parse(response(204, "")).expect("revocation");
+    }
+
+    /// GIVEN a service account token
+    /// WHEN parsing the answer to its revocation
+    /// THEN the call fails with the status
+    #[test]
+    fn rejects_a_token_that_cannot_revoke_itself() {
+        let body = r#"{"detail": "A service account token cannot revoke itself."}"#;
+
+        let error = RevokeToken.parse(response(403, body)).expect_err("forbidden revocation");
+
+        assert!(
+            matches!(error, ApiError::Status { status, .. } if status == StatusCode::FORBIDDEN)
+        );
+    }
+
+    /// GIVEN a `200` answer to the revocation
+    /// WHEN parsing it
+    /// THEN the call fails, since only `204` confirms the revocation
+    #[test]
+    fn rejects_an_unexpected_success_status() {
+        let error = RevokeToken.parse(response(200, "{}")).expect_err("unexpected status");
+
+        assert!(matches!(error, ApiError::Status { status, .. } if status == StatusCode::OK));
     }
 }
