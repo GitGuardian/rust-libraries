@@ -20,7 +20,8 @@ is documented on each item.
 ## Reading
 
 `read` and `read_to_string` read a whole file. `read_with` takes a size cap and
-a trust requirement.
+a trust requirement. A file larger than the cap fails, unless `stop_at_cap` is
+set. Then the read returns the bytes up to the cap.
 
 ```rust
 use gg_fs::temp::TempDir;
