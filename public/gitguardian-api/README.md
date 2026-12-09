@@ -14,4 +14,4 @@ The versions of `gitguardian-api` and `gitguardian-client` move together. `gitgu
 
 ## MSRV
 
-Rust 1.88+
+Rust 1.89+

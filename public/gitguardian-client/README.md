@@ -17,7 +17,7 @@ with all the response codes and expected structures on each method.
 
 ## MSRV
 
-Rust 1.88+
+Rust 1.89+
 
 ## Getting started
 

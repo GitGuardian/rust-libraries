@@ -4,7 +4,7 @@ members = ["public/*", "internal/*"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 license = "MIT"
 repository = "https://github.com/GitGuardian/rust-libraries"
 homepage = "https://www.gitguardian.com"

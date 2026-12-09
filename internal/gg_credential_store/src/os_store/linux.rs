@@ -3,10 +3,10 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use secret_service::blocking::SecretService;
 use secret_service::{EncryptionType, Error};
-use zbus::blocking::{Connection, Proxy};
-use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue};
+use zbus::{Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Proxy};
 
 use super::{SERVICE, Scope};
 use crate::{Cause, OsStoreErrorReason};
@@ -17,7 +17,6 @@ pub(super) use SecretServiceStore as PlatformStore;
 const KEYRING_APPLICATION: &str = "Python keyring library";
 const CONTENT_TYPE: &str = "text/plain";
 const CONNECT_ATTEMPTS: u32 = 3;
-const INVALID_ARGS: &str = "org.freedesktop.DBus.Error.InvalidArgs";
 const NO_MACHINE_TOKENS: &str = "the Secret Service does not hold machine tokens";
 const BUS_NAME: &str = "org.freedesktop.secrets";
 const SERVICE_PATH: &str = "/org/freedesktop/secrets";
@@ -121,25 +120,27 @@ impl SecretServiceStore {
 
     /// Asks the user to unlock `item`, for at most [`PROMPT_LIMIT`].
     fn unlock(&self, item: &ObjectPath<'_>) -> Result<(), Cause> {
-        let connection = Connection::session().map_err(cause)?;
+        let connection = zbus::block_on(Connection::session()).map_err(cause)?;
         let service =
-            Proxy::new(&connection, BUS_NAME, SERVICE_PATH, SERVICE_INTERFACE).map_err(cause)?;
+            zbus::block_on(Proxy::new(&connection, BUS_NAME, SERVICE_PATH, SERVICE_INTERFACE))
+                .map_err(cause)?;
         let (_, prompt): (Vec<OwnedObjectPath>, OwnedObjectPath) =
-            service.call("Unlock", &(vec![item],)).map_err(cause)?;
+            zbus::block_on(service.call("Unlock", &(vec![item],))).map_err(cause)?;
         if prompt.as_str() == NO_PROMPT {
             return Ok(());
         }
-        let prompt = Proxy::new(&connection, BUS_NAME, prompt, PROMPT_INTERFACE).map_err(cause)?;
-        let mut completed = prompt.receive_signal("Completed").map_err(cause)?;
-        prompt.call::<_, _, ()>("Prompt", &("",)).map_err(cause)?;
+        let prompt = zbus::block_on(Proxy::new(&connection, BUS_NAME, prompt, PROMPT_INTERFACE))
+            .map_err(cause)?;
+        let mut completed = zbus::block_on(prompt.receive_signal("Completed")).map_err(cause)?;
+        zbus::block_on(prompt.call::<_, _, ()>("Prompt", &("",))).map_err(cause)?;
         let (sender, receiver) = mpsc::channel();
-        thread::spawn(move || sender.send(completed.next()));
+        thread::spawn(move || sender.send(zbus::block_on(completed.next())));
         let Ok(signal) = receiver.recv_timeout(PROMPT_LIMIT) else {
-            connection.close().map_err(cause)?;
+            zbus::block_on(connection.close()).map_err(cause)?;
             return Err(Cause::OsStoreLocked("the unlock prompt was not answered".to_owned()));
         };
         let signal = signal.ok_or(Error::PromptDisconnected).map_err(cause)?;
-        let (dismissed, _): (bool, OwnedValue) = signal.body().deserialize().map_err(cause)?;
+        let (dismissed, _): (bool, OwnedVariant) = signal.body().deserialize().map_err(cause)?;
         if dismissed {
             return Err(cause(Error::Prompt));
         }
@@ -158,7 +159,7 @@ fn connect() -> Result<SecretService<'static>, Cause> {
 }
 
 fn rejects_public_key(err: &Error) -> bool {
-    matches!(err, Error::Zbus(zbus::Error::MethodError(name, ..)) if name.as_str() == INVALID_ARGS)
+    matches!(err, Error::Zbus(zbus::Error::FDO(err)) if matches!(**err, zbus::fdo::Error::InvalidArgs(_)))
 }
 
 /// Returns the attributes by which Python `keyring` finds the token of
@@ -195,12 +196,9 @@ mod tests {
     }
 
     fn method_error(name: &str) -> Error {
-        let call = Message::method_call("/org/freedesktop/secrets", "OpenSession")
-            .unwrap()
-            .build(&())
-            .unwrap();
+        let call =
+            Message::method_call("/org/freedesktop/secrets", "OpenSession").build(&()).unwrap();
         let reply = Message::error(&call.header(), name)
-            .unwrap()
             .build(&("Client public key size is invalid",))
             .unwrap();
         Error::Zbus(zbus::Error::from(reply))
@@ -246,7 +244,7 @@ mod tests {
     /// WHEN the connection decides whether to open the session again
     /// THEN it does so only for invalid arguments
     #[parameterized(
-        invalid_args = { method_error(INVALID_ARGS), true },
+        invalid_args = { method_error("org.freedesktop.DBus.Error.InvalidArgs"), true },
         not_supported = { method_error("org.freedesktop.DBus.Error.NotSupported"), false },
         unavailable = { Error::Unavailable, false },
     )]
