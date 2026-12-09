@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.4.0...gitguardian-api-v0.5.0) - 2026-12-09
+
+### Added
+
+- *(gitguardian-api)* [**breaking**] support kubeconfig honeytokens in endpoint deployments
+- *(gitguardian-api)* add endpoint registration
+- *(gitguardian-api)* [**breaking**] add GET /v1/token and fix the OAuth token exchange for ggshield login
+
+### Other
+
+- Merge pull request #77 from GitGuardian/alanthouvenin/END-1887/migrate-machine-setup
+
 ## [0.4.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.3.4...gitguardian-api-v0.4.0) - 2026-12-04
 
 ### Fixed
