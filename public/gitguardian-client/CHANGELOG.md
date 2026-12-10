@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.2](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.5.1...gitguardian-client-v0.5.2) - 2026-12-10
+
+### Added
+
+- let a retry policy repeat POST requests and limit the retry time
+
 ## [0.5.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.5.0...gitguardian-client-v0.5.1) - 2026-12-09
 
 ### Other
