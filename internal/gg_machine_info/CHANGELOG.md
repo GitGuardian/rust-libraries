@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/GitGuardian/rust-libraries/compare/gg_machine_info-v0.1.1...gg_machine_info-v0.2.0) - 2026-12-10
+
+### Added
+
+- [**breaking**] match the machine identifier of ggshield
+- find users by name on Windows
+- add User::current_name
+
+### Fixed
+
+- read COMPUTERNAME first for the Windows hostname
+
 ## [0.1.1](https://github.com/GitGuardian/rust-libraries/compare/gg_machine_info-v0.1.0...gg_machine_info-v0.1.1) - 2026-12-09
 
 ### Other
