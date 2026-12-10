@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.3...gg_credential_store-v0.2.4) - 2026-12-10
+
+### Other
+
+- update gg_fs to 0.5 in gg_credential_store
+
 ## [0.2.3](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.2...gg_credential_store-v0.2.3) - 2026-12-09
 
 ### Other
