@@ -40,8 +40,11 @@ pub fn expect_json<T: DeserializeOwned>(
     expected: StatusCode,
 ) -> Result<T, ApiError> {
     expect_status(&response, expected)?;
-    serde_json::from_slice(response.body())
-        .map_err(|source| ApiError::Deserialize { status: response.status(), source })
+    let (parts, body) = response.into_parts();
+    match serde_json::from_slice(&body) {
+        Ok(value) => Ok(value),
+        Err(source) => Err(ApiError::Deserialize { status: parts.status, body, source }),
+    }
 }
 
 /// Parses a response that carries no content
@@ -63,4 +66,28 @@ pub fn expect_json_page<T: DeserializeOwned>(
         .join(",");
     let items = expect_json(response, expected)?;
     Ok(Page { items, previous: cursor(&link, Rel::Prev), next: cursor(&link, Rel::Next) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// GIVEN a response with the expected status and a body that is not JSON
+    /// WHEN parsing it as JSON
+    /// THEN the deserialize error holds the body
+    #[test]
+    fn deserialize_error_holds_the_body() {
+        let response = Response::builder()
+            .status(StatusCode::OK)
+            .body(Bytes::from_static(b"<html>Maintenance</html>"))
+            .unwrap();
+
+        let error = expect_json::<u64>(response, StatusCode::OK).unwrap_err();
+
+        let ApiError::Deserialize { status, body, .. } = error else {
+            panic!("expected a deserialize error, got {error:?}");
+        };
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, Bytes::from_static(b"<html>Maintenance</html>"));
+    }
 }
