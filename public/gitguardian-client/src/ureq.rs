@@ -1,4 +1,5 @@
 use std::thread;
+use std::time::Instant;
 
 use bytes::Bytes;
 use gitguardian_api::models::page::Page;
@@ -166,12 +167,16 @@ impl Client {
         config: &ApiConfig,
     ) -> Result<C::Output, Error> {
         let request = call.build(config)?;
+        let start = Instant::now();
         let mut outcome = self.attempt(&request);
         for retry in 1..=self.retry_policy.max_retries {
             let wait = self.retry_policy.wait_before_retry(retry, request.method(), &outcome);
             let Some(wait) = wait else {
                 break;
             };
+            if self.retry_policy.max_elapsed.is_some_and(|max| start.elapsed() + wait >= max) {
+                break;
+            }
             thread::sleep(wait);
             outcome = self.attempt(&request);
         }
@@ -249,6 +254,7 @@ mod tests {
     use gitguardian_api::error::ApiError;
     use gitguardian_api::models::document::Document;
     use http::StatusCode;
+    use yare::parameterized;
 
     use super::*;
 
@@ -328,5 +334,48 @@ mod tests {
             post,
             Err(Error::Ureq(::ureq::Error::Timeout(::ureq::Timeout::RecvResponse)))
         ));
+    }
+
+    /// GIVEN a server that leaves the first request unanswered and answers 200 to the second
+    /// WHEN the response timeout of a POST with repeatable POST requests expires
+    /// THEN the POST reaches the 200 response, whose health body is not a scan result
+    #[test]
+    fn retries_a_response_timeout_of_a_repeatable_post() {
+        let agent = ::ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .timeout_recv_response(Some(Duration::from_millis(50)))
+            .build()
+            .new_agent();
+
+        let post = Client::with_agent(serve(&[None, Some(200)]), agent)
+            .with_retry_policy(RetryPolicy::new(1).with_repeatable_posts())
+            .send(&Scan::new(Document::new("text")));
+
+        assert!(matches!(
+            post,
+            Err(Error::Api(ApiError::Deserialize { status: StatusCode::OK, .. }))
+        ));
+    }
+
+    /// GIVEN a server that leaves the first request unanswered and answers 200 to the second
+    /// WHEN the response timeout of a GET expires, with a maximum elapsed time below or
+    /// above that timeout
+    /// THEN the GET returns the timeout or the 200 response
+    #[parameterized(
+        below = { Duration::from_millis(10), false },
+        above = { Duration::from_secs(10), true },
+    )]
+    fn starts_no_retry_after_the_maximum_elapsed_time(max_elapsed: Duration, answered: bool) {
+        let agent = ::ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .timeout_recv_response(Some(Duration::from_millis(50)))
+            .build()
+            .new_agent();
+
+        let get = Client::with_agent(serve(&[None, Some(200)]), agent)
+            .with_retry_policy(RetryPolicy::new(1).with_max_elapsed(max_elapsed))
+            .send(&CheckHealth);
+
+        assert_eq!(get.is_ok(), answered);
     }
 }

@@ -14,6 +14,8 @@ pub struct RetryPolicy {
     max_backoff: Duration,
     max_jitter: Duration,
     statuses: BTreeSet<StatusCode>,
+    repeatable_posts: bool,
+    pub(crate) max_elapsed: Option<Duration>,
 }
 
 impl RetryPolicy {
@@ -30,6 +32,8 @@ impl RetryPolicy {
                 StatusCode::SERVICE_UNAVAILABLE,
                 StatusCode::GATEWAY_TIMEOUT,
             ]),
+            repeatable_posts: false,
+            max_elapsed: None,
         }
     }
 
@@ -57,6 +61,21 @@ impl RetryPolicy {
         self
     }
 
+    /// Retries a POST after any timeout, as a GET. By default a POST is not retried after a
+    /// timeout during the wait for the response, but a retried status or an I/O error can
+    /// still repeat a POST that the server received.
+    pub fn with_repeatable_posts(mut self) -> Self {
+        self.repeatable_posts = true;
+        self
+    }
+
+    /// Starts no retry once `max_elapsed` has passed since the first attempt, counting
+    /// the wait before the retry. By default only the number of retries is limited.
+    pub fn with_max_elapsed(mut self, max_elapsed: Duration) -> Self {
+        self.max_elapsed = Some(max_elapsed);
+        self
+    }
+
     pub(crate) fn wait_before_retry(
         &self,
         retry: u32,
@@ -70,6 +89,7 @@ impl RetryPolicy {
             }
             Err(::ureq::Error::Timeout(timeout)) => {
                 method != Method::POST
+                    || self.repeatable_posts
                     || matches!(
                         timeout,
                         Timeout::Resolve
@@ -198,6 +218,27 @@ mod tests {
         let wait = RetryPolicy::new(1).wait_before_retry(1, &Method::POST, &outcome);
 
         assert_eq!(wait.is_some(), retried);
+    }
+
+    /// GIVEN a policy with repeatable POST requests
+    /// WHEN a POST ends in a timeout during the wait for the response
+    /// THEN it is retried
+    #[parameterized(
+        recv_response = { Timeout::RecvResponse },
+        recv_body = { Timeout::RecvBody },
+        per_read = { Timeout::PerRead },
+        global = { Timeout::Global },
+    )]
+    fn retries_a_repeatable_post_after_any_timeout(timeout: Timeout) {
+        let outcome = Err(::ureq::Error::Timeout(timeout));
+
+        let wait = RetryPolicy::new(1).with_repeatable_posts().wait_before_retry(
+            1,
+            &Method::POST,
+            &outcome,
+        );
+
+        assert!(wait.is_some());
     }
 
     /// GIVEN a policy with an initial backoff of 100 ms and a maximum backoff of 450 ms
