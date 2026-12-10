@@ -714,7 +714,7 @@ dependencies = [
 
 [[package]]
 name = "gitguardian-api"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "bytes",
  "chrono",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "gitguardian-client"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "bytes",
  "futures-core",
