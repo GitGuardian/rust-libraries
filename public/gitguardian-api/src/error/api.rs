@@ -1,19 +1,37 @@
 use std::borrow::Cow;
+use std::fmt;
 
+use bytes::Bytes;
 use http::StatusCode;
 use serde_json::Value;
 use thiserror::Error;
 
-#[derive(Debug, Error)]
+#[derive(Error)]
 pub enum ApiError {
     #[error("{status}: {detail}")]
     Status { status: StatusCode, detail: String },
     #[error("failed to deserialize {status} response: {source}")]
     Deserialize {
         status: StatusCode,
+        body: Bytes,
         #[source]
         source: serde_json::Error,
     },
+}
+
+impl fmt::Debug for ApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Status { status, detail } => {
+                f.debug_struct("Status").field("status", status).field("detail", detail).finish()
+            }
+            Self::Deserialize { status, source, .. } => f
+                .debug_struct("Deserialize")
+                .field("status", status)
+                .field("source", source)
+                .finish_non_exhaustive(),
+        }
+    }
 }
 
 impl ApiError {
@@ -87,5 +105,17 @@ mod tests {
         let error = ApiError::Status { status: StatusCode::FORBIDDEN, detail: body.to_owned() };
 
         assert_eq!(error.code().as_deref(), expected);
+    }
+
+    /// GIVEN a deserialize error with a response body
+    /// WHEN formatting it for debugging
+    /// THEN the text does not hold the body
+    #[test]
+    fn debug_hides_the_deserialize_body() {
+        let body = Bytes::from_static(br#"{"key": "clear-text-key"#);
+        let source = serde_json::from_slice::<Value>(&body).unwrap_err();
+        let error = ApiError::Deserialize { status: StatusCode::CREATED, body, source };
+
+        assert!(!format!("{error:?}").contains("clear-text-key"));
     }
 }
