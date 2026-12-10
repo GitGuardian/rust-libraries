@@ -628,7 +628,7 @@ dependencies = [
  "core-foundation",
  "core-foundation-sys",
  "futures-util",
- "gg_fs 0.4.0",
+ "gg_fs 0.5.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "gg_url 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "secret-service",
  "security-framework-sys",
@@ -652,21 +652,6 @@ dependencies = [
 
 [[package]]
 name = "gg_fs"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dde345c4e9facaf954076146d82b04e50edb8c36b400bdd2751e45ad1d4f67e0"
-dependencies = [
- "ignore",
- "libc",
- "regex",
- "sha2 0.10.9",
- "thiserror",
- "tracing",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "gg_fs"
 version = "0.5.0"
 dependencies = [
  "ignore",
@@ -680,13 +665,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "gg_fs"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be0a4b2b082068e60271d3577eef7fbcc88a79d3cb38c67f4e0caad3d5edfae7"
+dependencies = [
+ "ignore",
+ "libc",
+ "regex",
+ "sha2 0.10.9",
+ "thiserror",
+ "tracing",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "gg_machine_info"
 version = "0.1.1"
 dependencies = [
  "core-foundation",
- "gg_fs 0.4.0",
+ "gg_fs 0.5.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "libc",
- "thiserror",
  "uuid",
  "windows-sys 0.101.0",
  "yare",
