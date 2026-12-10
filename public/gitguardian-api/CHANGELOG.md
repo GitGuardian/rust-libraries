@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.5.1...gitguardian-api-v0.5.2) - 2026-12-10
+
+### Added
+
+- [**breaking**] keep the response body in ApiError::Deserialize
+
+### Other
+
+- Merge pull request #91 from GitGuardian/6d7a/deserialize-error-body
+- release v0.5.2
+
 ## [0.5.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.5.0...gitguardian-api-v0.5.1) - 2026-12-09
 
 ### Added
