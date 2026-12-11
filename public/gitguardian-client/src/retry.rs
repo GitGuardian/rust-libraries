@@ -19,8 +19,11 @@ pub struct RetryPolicy {
 }
 
 impl RetryPolicy {
-    /// Returns a policy that retries the statuses 502, 503 and 504 up to `max_retries`
+    /// Returns a policy that retries the statuses 429, 502, 503 and 504 up to `max_retries`
     /// times without a wait.
+    ///
+    /// A policy retries a 429 only when its `Retry-After` header holds a number of seconds
+    /// no longer than the maximum backoff.
     pub fn new(max_retries: u32) -> Self {
         Self {
             max_retries,
@@ -28,6 +31,7 @@ impl RetryPolicy {
             max_backoff: Duration::from_secs(120),
             max_jitter: Duration::ZERO,
             statuses: BTreeSet::from([
+                StatusCode::TOO_MANY_REQUESTS,
                 StatusCode::BAD_GATEWAY,
                 StatusCode::SERVICE_UNAVAILABLE,
                 StatusCode::GATEWAY_TIMEOUT,
@@ -82,10 +86,23 @@ impl RetryPolicy {
         method: &Method,
         outcome: &Result<Response<Body>, ::ureq::Error>,
     ) -> Option<Duration> {
+        let retry_after: Option<u64> = outcome
+            .as_ref()
+            .ok()
+            .and_then(|response| response.headers().get(RETRY_AFTER))
+            .and_then(|value| value.to_str().ok())
+            .and_then(|seconds| seconds.trim().parse().ok());
+        let too_many_requests = outcome
+            .as_ref()
+            .is_ok_and(|response| response.status() == StatusCode::TOO_MANY_REQUESTS);
         let retried = match outcome {
-            Ok(response) => self.statuses.contains(&response.status()),
+            Ok(response) => {
+                self.statuses.contains(&response.status())
+                    && (!too_many_requests || retry_after.is_some())
+            }
             Err(::ureq::Error::StatusCode(code)) => {
-                self.statuses.iter().any(|status| status.as_u16() == *code)
+                *code != StatusCode::TOO_MANY_REQUESTS.as_u16()
+                    && self.statuses.iter().any(|status| status.as_u16() == *code)
             }
             Err(::ureq::Error::Timeout(timeout)) => {
                 method != Method::POST
@@ -111,15 +128,12 @@ impl RetryPolicy {
             return None;
         }
 
-        let retry_after = outcome
-            .as_ref()
-            .ok()
-            .and_then(|response| response.headers().get(RETRY_AFTER))
-            .and_then(|value| value.to_str().ok())
-            .and_then(|seconds| seconds.trim().parse().ok())
-            .filter(|seconds| *seconds > 0);
-        if let Some(seconds) = retry_after {
-            return Some(Duration::from_secs(seconds).min(self.max_backoff));
+        if let Some(seconds) = retry_after.filter(|seconds| *seconds > 0) {
+            let wait = Duration::from_secs(seconds);
+            if too_many_requests && wait > self.max_backoff {
+                return None;
+            }
+            return Some(wait.min(self.max_backoff));
         }
 
         let Some(doublings) = retry.checked_sub(2) else {
@@ -145,7 +159,8 @@ mod tests {
 
     /// GIVEN a policy with the default statuses
     /// WHEN a request ends in a response
-    /// THEN it is retried only for the statuses 502, 503 and 504
+    /// THEN a response without a `Retry-After` header is retried only for the statuses
+    /// 502, 503 and 504
     #[parameterized(
         ok = { 200, false },
         too_many_requests = { 429, false },
@@ -163,10 +178,61 @@ mod tests {
         assert_eq!(wait.is_some(), retried);
     }
 
+    /// GIVEN a policy with the default statuses and a maximum backoff of 60 seconds
+    /// WHEN a POST ends in a 429 response
+    /// THEN it is retried after the seconds of its `Retry-After` header, and not retried
+    /// without a header in seconds or with more seconds than the maximum backoff
+    #[parameterized(
+        seconds = { Some("2"), Some(Duration::from_secs(2)) },
+        maximum = { Some("60"), Some(Duration::from_secs(60)) },
+        beyond_the_maximum = { Some("61"), None },
+        zero = { Some("0"), Some(Duration::ZERO) },
+        date = { Some("Wed, 02 Dec 2026 07:28:00 GMT"), None },
+        missing = { None, None },
+    )]
+    fn retries_too_many_requests_with_retry_after(
+        retry_after: Option<&str>,
+        expected: Option<Duration>,
+    ) {
+        let mut response = Response::builder().status(StatusCode::TOO_MANY_REQUESTS);
+        if let Some(retry_after) = retry_after {
+            response = response.header(RETRY_AFTER, retry_after);
+        }
+        let outcome = Ok(response.body(Body::builder().data(Vec::new())).unwrap());
+
+        let wait = RetryPolicy::new(1).with_max_backoff(Duration::from_secs(60)).wait_before_retry(
+            1,
+            &Method::POST,
+            &outcome,
+        );
+
+        assert_eq!(wait, expected);
+    }
+
+    /// GIVEN a policy whose statuses leave out 429
+    /// WHEN a request ends in a 429 response with a `Retry-After` header in seconds
+    /// THEN it is not retried
+    #[test]
+    fn does_not_retry_too_many_requests_outside_the_statuses() {
+        let response = Response::builder()
+            .status(StatusCode::TOO_MANY_REQUESTS)
+            .header(RETRY_AFTER, "1")
+            .body(Body::builder().data(Vec::new()))
+            .unwrap();
+
+        let wait = RetryPolicy::new(1)
+            .with_statuses([StatusCode::SERVICE_UNAVAILABLE])
+            .wait_before_retry(1, &Method::GET, &Ok(response));
+
+        assert_eq!(wait, None);
+    }
+
     /// GIVEN an agent that reports error statuses as errors
     /// WHEN a request ends in a status error
-    /// THEN it is retried only for the statuses of the policy
+    /// THEN it is retried only for the statuses of the policy other than 429, whose
+    /// `Retry-After` header the error does not carry
     #[parameterized(
+        too_many_requests = { 429, false },
         internal_server_error = { 500, false },
         service_unavailable = { 503, true },
     )]
