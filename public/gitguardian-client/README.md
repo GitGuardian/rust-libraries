@@ -95,7 +95,7 @@ for page in client.paginate(ListTeams::default()) {
 
 ### Retrying requests
 
-The `ureq` client retries every call according to its `RetryPolicy`. A new policy retries the statuses 502, 503 and 504, and requests that received no response. For a POST, it does not retry a timeout during the wait for the response, unless the policy has `with_repeatable_posts`. A retried status or an I/O error can still repeat a POST that the server received. `with_max_elapsed` stops the retries after a duration. A client without a policy does not retry.
+The `ureq` client retries every call according to its `RetryPolicy`. A new policy retries the statuses 429, 502, 503 and 504, and requests that received no response. It retries a 429 only when its `Retry-After` header holds a number of seconds no longer than the maximum backoff. For a POST, it does not retry a timeout during the wait for the response, unless the policy has `with_repeatable_posts`. A retried status or an I/O error can still repeat a POST that the server received. `with_max_elapsed` stops the retries after a duration. A client without a policy does not retry.
 
 ```rust
 let api_key = env::var("GITGUARDIAN_API_KEY")?;
