@@ -6,7 +6,9 @@ use gitguardian_api::api::v1::custom_host::ListDetectorCustomHosts;
 use gitguardian_api::api::v1::endpoint_deployment::{
     ConfirmEndpointDeployment, CreateEndpointDeployment, ListEndpointDeployments, MachineInfo,
 };
-use gitguardian_api::api::v1::endpoint_registration::{EndpointUser, RegisterEndpoint};
+use gitguardian_api::api::v1::endpoint_registration::{
+    EndpointAgent, EndpointUser, RegisterEndpoint,
+};
 use gitguardian_api::api::v1::health::CheckHealth;
 use gitguardian_api::api::v1::honeytoken::CreateHoneytoken;
 use gitguardian_api::api::v1::honeytoken_prefix::CheckHoneytokenPrefixes;
@@ -315,7 +317,17 @@ pub fn register_endpoint() -> RegisterEndpoint {
     RegisterEndpoint::new(
         MACHINE_ID,
         "alice-laptop",
-        vec![EndpointUser::new(USERNAME), EndpointUser::new("bob")],
+        vec![
+            EndpointUser::new(USERNAME).with_agents(vec![
+                EndpointAgent::new(
+                    "claude-code",
+                    true,
+                    Some("ggshield secret scan ai-hook".into()),
+                ),
+                EndpointAgent::new("cursor", false, None),
+            ]),
+            EndpointUser::new("bob"),
+        ],
     )
 }
 

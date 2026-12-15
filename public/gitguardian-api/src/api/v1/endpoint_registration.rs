@@ -9,16 +9,49 @@ use crate::{ApiCall, ApiConfig};
 /// Most users the API accepts in one [`RegisterEndpoint`] request.
 pub const MAX_USERS: usize = 200;
 
+/// AI agent of an OS user, and the state of its ggshield hooks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct EndpointAgent {
+    /// Name of the agent, for example `claude-code`.
+    pub name: String,
+    /// Whether the ggshield hooks are installed for the agent.
+    pub hooks_installed: bool,
+    /// Command that the hooks run, or `None` when it is unknown. Sent as `null`.
+    pub hooks_command: Option<String>,
+}
+
+impl EndpointAgent {
+    pub fn new(
+        name: impl Into<String>,
+        hooks_installed: bool,
+        hooks_command: Option<String>,
+    ) -> Self {
+        Self { name: name.into(), hooks_installed, hooks_command }
+    }
+}
+
 /// OS user of a registered machine.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct EndpointUser {
     /// OS-level username on the machine.
     pub username: String,
+    /// AI agents of the user, or `None` when they were not inspected. The request leaves
+    /// the field out for `None`, which the API reads as "not inspected". An empty list is
+    /// sent as `[]`, which means "inspected, no agent".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agents: Option<Vec<EndpointAgent>>,
 }
 
 impl EndpointUser {
     pub fn new(username: impl Into<String>) -> Self {
-        Self { username: username.into() }
+        Self { username: username.into(), agents: None }
+    }
+
+    /// Returns the user with `agents`, marked as inspected even when `agents` is empty.
+    #[must_use]
+    pub fn with_agents(mut self, agents: Vec<EndpointAgent>) -> Self {
+        self.agents = Some(agents);
+        self
     }
 }
 
@@ -127,6 +160,51 @@ mod tests {
                 "hostname": "alice-laptop",
                 "users": [{"username": "user0"}, {"username": "user1"}],
             })
+        );
+    }
+
+    /// GIVEN a user with agents, an inspected user without agents and an uninspected user
+    /// WHEN building the registration request
+    /// THEN each agent is sent with its hooks state, an unknown command as `null`, the
+    /// inspected user without agents has `"agents": []`, and the uninspected user has no
+    /// `agents` field
+    #[test]
+    fn builds_request_with_agents() {
+        let config = ApiConfig::new("api-key").unwrap();
+        let alice = EndpointUser::new("alice").with_agents(vec![
+            EndpointAgent::new("claude-code", true, Some("ggshield secret scan ai-hook".into())),
+            EndpointAgent::new("cursor", false, None),
+        ]);
+        let call = RegisterEndpoint::new(
+            "machine-id",
+            "alice-laptop",
+            vec![
+                alice,
+                EndpointUser::new("bob").with_agents(Vec::new()),
+                EndpointUser::new("carol"),
+            ],
+        );
+
+        let request = call.build(&config).unwrap();
+
+        let body: Value = serde_json::from_slice(request.body()).unwrap();
+        assert_eq!(
+            body.get("users").unwrap(),
+            &json!([
+                {
+                    "username": "alice",
+                    "agents": [
+                        {
+                            "name": "claude-code",
+                            "hooks_installed": true,
+                            "hooks_command": "ggshield secret scan ai-hook",
+                        },
+                        {"name": "cursor", "hooks_installed": false, "hooks_command": null},
+                    ],
+                },
+                {"username": "bob", "agents": []},
+                {"username": "carol"},
+            ])
         );
     }
 
