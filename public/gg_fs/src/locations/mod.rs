@@ -46,6 +46,8 @@ pub enum Dir {
     Config,
     /// The cache directory, or the override of the application if set.
     Cache,
+    /// The data directory, or the override of the application if set.
+    Data,
     /// The state directory. This is the configuration directory, except for a
     /// root process whose home belongs to another user, which gets a system
     /// directory.
@@ -64,20 +66,23 @@ pub struct App {
     pub config_var: Option<&'static str>,
     /// The variable that overrides the cache directory, if any.
     pub cache_var: Option<&'static str>,
+    /// The variable that overrides the data directory, if any.
+    pub data_var: Option<&'static str>,
 }
 
 impl App {
-    /// The `ggshield` application, overridden by `GG_CONFIG_DIR` and
-    /// `GG_CACHE_DIR`.
+    /// The `ggshield` application, overridden by `GG_CONFIG_DIR`,
+    /// `GG_CACHE_DIR` and `GG_DATA_DIR`.
     pub const GGSHIELD: App = App {
         name: "ggshield",
         config_var: Some("GG_CONFIG_DIR"),
         cache_var: Some("GG_CACHE_DIR"),
+        data_var: Some("GG_DATA_DIR"),
     };
 
     /// Creates an application without overrides.
     pub const fn named(name: &'static str) -> Self {
-        Self { name, config_var: None, cache_var: None }
+        Self { name, config_var: None, cache_var: None, data_var: None }
     }
 }
 
@@ -103,9 +108,11 @@ impl Locations {
         "GG_USER_HOME_DIR",
         "GG_CONFIG_DIR",
         "GG_CACHE_DIR",
+        "GG_DATA_DIR",
         "HOME",
         "XDG_CONFIG_HOME",
         "XDG_CACHE_HOME",
+        "XDG_DATA_HOME",
         "USERPROFILE",
         "LOCALAPPDATA",
     ];
@@ -151,6 +158,10 @@ impl Locations {
     /// `%LOCALAPPDATA%\GitGuardian\<application>` and the cache directory is its
     /// `Cache` subdirectory.
     ///
+    /// The data directory is named after the application in `$XDG_DATA_HOME` or
+    /// `~/.local/share` on Linux. On macOS and Windows it is the default
+    /// configuration directory.
+    ///
     /// The system configuration directory is named after the application in
     /// `/etc/xdg` on Linux, in `/Library/Application Support` on macOS, and in
     /// `GitGuardian` in the `ProgramData` known folder on Windows.
@@ -159,6 +170,7 @@ impl Locations {
             Dir::Home => self.home(),
             Dir::Config => self.config(),
             Dir::Cache => self.cache(),
+            Dir::Data => self.data(),
             Dir::State => self.state(),
             Dir::SystemConfig => self.system_config(),
         }
@@ -191,6 +203,13 @@ impl Locations {
         match self.override_dir(self.app.cache_var)? {
             Some(cache) => Ok(cache),
             None => Ok(imp::cache_dir(&self.env, &self.home()?, self.app.name)),
+        }
+    }
+
+    fn data(&self) -> Result<PathBuf> {
+        match self.override_dir(self.app.data_var)? {
+            Some(data) => Ok(data),
+            None => Ok(imp::data_dir(&self.env, &self.home()?, self.app.name)),
         }
     }
 
