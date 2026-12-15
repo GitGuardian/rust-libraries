@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.5.3...gitguardian-client-v0.6.0) - 2026-12-15
+
+### Added
+
+- [**breaking**] add AI agents to endpoint registration users
+
 ## [0.5.3](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-client-v0.5.2...gitguardian-client-v0.5.3) - 2026-12-11
 
 ### Added

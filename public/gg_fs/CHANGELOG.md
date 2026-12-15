@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0](https://github.com/GitGuardian/rust-libraries/compare/gg_fs-v0.5.0...gg_fs-v0.6.0) - 2026-12-15
+
+### Added
+
+- [**breaking**] add the system data directory to locations
+- [**breaking**] add the data directory to locations
+
+### Fixed
+
+- [**breaking**] resolve the home from $HOME first, as Python does
+
 ## [0.5.0](https://github.com/GitGuardian/rust-libraries/compare/gg_fs-v0.4.1...gg_fs-v0.5.0) - 2026-12-09
 
 ### Added
