@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.5.3...gitguardian-api-v0.6.0) - 2026-12-15
+
+### Added
+
+- [**breaking**] add AI agents to endpoint registration users
+
 ## [0.5.2](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.5.1...gitguardian-api-v0.5.2) - 2026-12-10
 
 ### Added
