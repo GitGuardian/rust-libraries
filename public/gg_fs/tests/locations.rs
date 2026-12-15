@@ -203,12 +203,14 @@ fn custom_app_uses_its_own_name_and_ignores_ggshield_overrides() {
         ("GG_CONFIG_DIR", ignored.as_path()),
         ("GG_CACHE_DIR", ignored.as_path()),
         ("GG_DATA_DIR", ignored.as_path()),
+        ("GG_SYSTEM_DATA_DIR", ignored.as_path()),
     ])
     .with_app(App::named("tool"));
 
     let config = locations.dir(Dir::Config).unwrap();
     let cache = locations.dir(Dir::Cache).unwrap();
     let data = locations.dir(Dir::Data).unwrap();
+    let system_data = locations.dir(Dir::SystemData).unwrap();
 
     let cache_suffix =
         if cfg!(windows) { Path::new("tool").join("Cache") } else { PathBuf::from("tool") };
@@ -218,6 +220,8 @@ fn custom_app_uses_its_own_name_and_ignores_ggshield_overrides() {
     assert_ne!(cache, ignored);
     assert_eq!(data.file_name().unwrap(), "tool");
     assert_ne!(data, ignored);
+    assert_eq!(system_data.file_name().unwrap(), "tool");
+    assert_ne!(system_data, ignored);
 }
 
 /// GIVEN a config override and no override
@@ -276,6 +280,25 @@ fn system_config_dir_is_named_after_the_app() {
     assert_eq!(resolved.file_name().unwrap(), "tool");
 }
 
+/// GIVEN GG_SYSTEM_DATA_DIR is set, or not
+/// WHEN the system data dir is resolved
+/// THEN the override wins, and the platform directory of the application is
+/// used otherwise
+#[test]
+fn system_data_dir_honours_its_override() {
+    let scratch = Scratch::new();
+    let data = scratch.path("system-data");
+
+    let overridden = locations([("GG_SYSTEM_DATA_DIR", data.as_path())]).dir(Dir::SystemData);
+    let resolved = locations([]).dir(Dir::SystemData).unwrap();
+
+    assert_eq!(overridden.unwrap(), data);
+    #[cfg(target_os = "linux")]
+    assert_eq!(resolved, Path::new("/usr/local/share/ggshield"));
+    #[cfg(not(target_os = "linux"))]
+    assert_eq!(resolved, locations([]).dir(Dir::SystemConfig).unwrap());
+}
+
 /// GIVEN the set of path override variables
 /// WHEN the list is requested
 /// THEN it contains every variable the resolvers read
@@ -286,6 +309,7 @@ fn env_override_names_are_listed_for_scrubbing() {
         "GG_CONFIG_DIR",
         "GG_CACHE_DIR",
         "GG_DATA_DIR",
+        "GG_SYSTEM_DATA_DIR",
         "HOME",
         "XDG_CONFIG_HOME",
         "XDG_DATA_HOME",

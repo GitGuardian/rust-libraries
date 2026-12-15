@@ -65,6 +65,9 @@ pub enum Cause {
     /// The system configuration directory could not be determined.
     #[error("no system configuration directory could be determined")]
     NoSystemConfig,
+    /// The system data directory could not be determined.
+    #[error("no system data directory could be determined")]
+    NoSystemData,
 }
 
 /// Why a file does not meet the requested [`Trust`](crate::Trust).
@@ -121,7 +124,9 @@ impl Error {
             Cause::NotRegularFile | Cause::InvalidPath(_) => io::ErrorKind::InvalidInput,
             Cause::Untrusted(_) => io::ErrorKind::PermissionDenied,
             Cause::Timeout(_) => io::ErrorKind::TimedOut,
-            Cause::Changed | Cause::NoHome | Cause::NoSystemConfig => io::ErrorKind::Other,
+            Cause::Changed | Cause::NoHome | Cause::NoSystemConfig | Cause::NoSystemData => {
+                io::ErrorKind::Other
+            }
         }
     }
 }
