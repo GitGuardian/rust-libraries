@@ -40,6 +40,11 @@ pub(super) fn system_config_dir(app: &str) -> Option<PathBuf> {
     program_data.map(|dir| dir.join(APP_AUTHOR).join(app))
 }
 
+/// Returns the system configuration directory.
+pub(super) fn system_data_dir(app: &str) -> Option<PathBuf> {
+    system_config_dir(app)
+}
+
 /// Returns the `Cache` directory in the default configuration directory.
 pub(super) fn cache_dir(env: &Env, home: &Path, app: &str) -> PathBuf {
     config_dir(env, home, app).join("Cache")

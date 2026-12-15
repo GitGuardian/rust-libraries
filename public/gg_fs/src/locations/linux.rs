@@ -27,6 +27,11 @@ pub(super) fn system_config_dir(app: &str) -> Option<PathBuf> {
     Some(Path::new("/etc/xdg").join(app))
 }
 
+/// Returns the application directory in `/usr/local/share`.
+pub(super) fn system_data_dir(app: &str) -> Option<PathBuf> {
+    Some(Path::new("/usr/local/share").join(app))
+}
+
 /// Returns `/var/lib/<application>` if the process runs as root and `home`
 /// belongs to another user.
 pub(super) fn system_state_dir(home: &Path, app: &str) -> Option<PathBuf> {

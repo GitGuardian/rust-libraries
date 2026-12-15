@@ -56,6 +56,9 @@ pub enum Dir {
     /// The configuration directory shared by all users. No environment
     /// variable changes it.
     SystemConfig,
+    /// The data directory shared by all users, or the override of the
+    /// application if set.
+    SystemData,
 }
 
 /// An application whose directories are resolved.
@@ -69,21 +72,24 @@ pub struct App {
     pub cache_var: Option<&'static str>,
     /// The variable that overrides the data directory, if any.
     pub data_var: Option<&'static str>,
+    /// The variable that overrides the system data directory, if any.
+    pub system_data_var: Option<&'static str>,
 }
 
 impl App {
     /// The `ggshield` application, overridden by `GG_CONFIG_DIR`,
-    /// `GG_CACHE_DIR` and `GG_DATA_DIR`.
+    /// `GG_CACHE_DIR`, `GG_DATA_DIR` and `GG_SYSTEM_DATA_DIR`.
     pub const GGSHIELD: App = App {
         name: "ggshield",
         config_var: Some("GG_CONFIG_DIR"),
         cache_var: Some("GG_CACHE_DIR"),
         data_var: Some("GG_DATA_DIR"),
+        system_data_var: Some("GG_SYSTEM_DATA_DIR"),
     };
 
     /// Creates an application without overrides.
     pub const fn named(name: &'static str) -> Self {
-        Self { name, config_var: None, cache_var: None, data_var: None }
+        Self { name, config_var: None, cache_var: None, data_var: None, system_data_var: None }
     }
 }
 
@@ -110,6 +116,7 @@ impl Locations {
         "GG_CONFIG_DIR",
         "GG_CACHE_DIR",
         "GG_DATA_DIR",
+        "GG_SYSTEM_DATA_DIR",
         "HOME",
         "XDG_CONFIG_HOME",
         "XDG_CACHE_HOME",
@@ -147,8 +154,10 @@ impl Locations {
     /// # Errors
     ///
     /// This function will return [`Cause::NoHome`] if the home directory is
-    /// needed and cannot be determined, and [`Cause::NoSystemConfig`] if the
-    /// system configuration directory cannot be determined.
+    /// needed and cannot be determined, [`Cause::NoSystemConfig`] if the
+    /// system configuration directory cannot be determined, and
+    /// [`Cause::NoSystemData`] if the system data directory cannot be
+    /// determined.
     ///
     /// # Platform-specific behavior
     ///
@@ -166,6 +175,10 @@ impl Locations {
     /// The system configuration directory is named after the application in
     /// `/etc/xdg` on Linux, in `/Library/Application Support` on macOS, and in
     /// `GitGuardian` in the `ProgramData` known folder on Windows.
+    ///
+    /// The system data directory is named after the application in
+    /// `/usr/local/share` on Linux. On macOS and Windows it is the system
+    /// configuration directory.
     pub fn dir(&self, dir: Dir) -> Result<PathBuf> {
         match dir {
             Dir::Home => self.home(),
@@ -174,6 +187,7 @@ impl Locations {
             Dir::Data => self.data(),
             Dir::State => self.state(),
             Dir::SystemConfig => self.system_config(),
+            Dir::SystemData => self.system_data(),
         }
     }
 
@@ -229,6 +243,16 @@ impl Locations {
     fn system_config(&self) -> Result<PathBuf> {
         let name = self.app.name;
         imp::system_config_dir(name).ok_or_else(|| Error::new(OP, name, Cause::NoSystemConfig))
+    }
+
+    fn system_data(&self) -> Result<PathBuf> {
+        match self.override_dir(self.app.system_data_var)? {
+            Some(data) => Ok(data),
+            None => {
+                let name = self.app.name;
+                imp::system_data_dir(name).ok_or_else(|| Error::new(OP, name, Cause::NoSystemData))
+            }
+        }
     }
 
     /// Returns the home directory of every user account.

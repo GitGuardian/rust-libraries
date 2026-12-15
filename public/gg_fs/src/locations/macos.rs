@@ -27,6 +27,11 @@ pub(super) fn system_config_dir(app: &str) -> Option<PathBuf> {
     Some(Path::new("/Library/Application Support").join(app))
 }
 
+/// Returns the system configuration directory.
+pub(super) fn system_data_dir(app: &str) -> Option<PathBuf> {
+    system_config_dir(app)
+}
+
 /// Returns `/var/db/<application>` if the process runs as root and `home`
 /// belongs to another user.
 pub(super) fn system_state_dir(home: &Path, app: &str) -> Option<PathBuf> {
