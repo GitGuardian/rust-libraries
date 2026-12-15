@@ -41,6 +41,19 @@ fn cache_dir_honours_gg_cache_dir_override() {
     assert_eq!(resolved, cache);
 }
 
+/// GIVEN GG_DATA_DIR is set to a directory
+/// WHEN the data dir is resolved
+/// THEN that directory is returned
+#[test]
+fn data_dir_honours_gg_data_dir_override() {
+    let scratch = Scratch::new();
+    let data = scratch.path("custom-data");
+
+    let resolved = locations([("GG_DATA_DIR", data.as_path())]).dir(Dir::Data).unwrap();
+
+    assert_eq!(resolved, data);
+}
+
 /// GIVEN no override on Linux
 /// WHEN the dirs are resolved
 /// THEN they are ggshield under the XDG directory or the dot directories of the home
@@ -51,18 +64,22 @@ fn dirs_default_to_ggshield_under_xdg_or_home() {
     let home = scratch.dir("home");
     let xdg_config = scratch.path("xdg-config");
     let xdg_cache = scratch.path("xdg-cache");
+    let xdg_data = scratch.path("xdg-data");
 
     let plain = with_home(&home);
     let xdg = locations([
         ("GG_USER_HOME_DIR", home.as_path()),
         ("XDG_CONFIG_HOME", xdg_config.as_path()),
         ("XDG_CACHE_HOME", xdg_cache.as_path()),
+        ("XDG_DATA_HOME", xdg_data.as_path()),
     ]);
 
     assert_eq!(plain.dir(Dir::Config).unwrap(), home.join(".config/ggshield"));
     assert_eq!(plain.dir(Dir::Cache).unwrap(), home.join(".cache/ggshield"));
     assert_eq!(xdg.dir(Dir::Config).unwrap(), xdg_config.join("ggshield"));
+    assert_eq!(plain.dir(Dir::Data).unwrap(), home.join(".local/share/ggshield"));
     assert_eq!(xdg.dir(Dir::Cache).unwrap(), xdg_cache.join("ggshield"));
+    assert_eq!(xdg.dir(Dir::Data).unwrap(), xdg_data.join("ggshield"));
 }
 
 /// GIVEN no override on macOS
@@ -81,12 +98,13 @@ fn dirs_default_to_ggshield_under_library() {
         home.join("Library/Application Support/ggshield")
     );
     assert_eq!(locations.dir(Dir::Cache).unwrap(), home.join("Library/Caches/ggshield"));
+    assert_eq!(locations.dir(Dir::Data).unwrap(), locations.dir(Dir::Config).unwrap());
 }
 
 /// GIVEN no override on Windows
 /// WHEN the dirs are resolved
-/// THEN the config dir is GitGuardian/ggshield under the local app data directory and the
-/// cache dir is the Cache folder beside it
+/// THEN the config and data dirs are GitGuardian/ggshield under the local app data
+/// directory and the cache dir is the Cache folder in it
 #[cfg(windows)]
 #[test]
 fn dirs_on_windows_use_local_appdata() {
@@ -100,6 +118,7 @@ fn dirs_on_windows_use_local_appdata() {
 
     assert_eq!(config, local.join("GitGuardian").join("ggshield"));
     assert_eq!(locations.dir(Dir::Cache).unwrap(), config.join("Cache"));
+    assert_eq!(locations.dir(Dir::Data).unwrap(), config);
 }
 
 /// GIVEN overrides set to empty strings
@@ -115,10 +134,11 @@ fn empty_override_is_treated_as_unset() {
         ("GG_USER_HOME_DIR", home.as_path()),
         ("GG_CONFIG_DIR", empty),
         ("GG_CACHE_DIR", empty),
+        ("GG_DATA_DIR", empty),
     ]);
     let without = with_home(&home);
 
-    for dir in [Dir::Config, Dir::Cache, Dir::State] {
+    for dir in [Dir::Config, Dir::Cache, Dir::Data, Dir::State] {
         let resolved = with_empty.dir(dir).unwrap();
         assert_eq!(resolved, without.dir(dir).unwrap(), "{dir:?}");
         assert!(resolved.is_absolute());
@@ -148,21 +168,26 @@ fn home_dir_honours_gg_user_home_dir_override() {
     assert_eq!(with_home(&home).dir(Dir::Home).unwrap(), home);
 }
 
-/// GIVEN HOME is stale, as under su -m or sudo -E
+/// GIVEN HOME is set to an absolute path, even under su -m or sudo -E
+/// WHEN the home dir is resolved
+/// THEN HOME is used
+#[cfg(unix)]
+#[test]
+fn home_dir_prefers_home_variable() {
+    let home = Path::new("/custom/home");
+
+    assert_eq!(locations([("HOME", home)]).dir(Dir::Home).unwrap(), home);
+}
+
+/// GIVEN HOME is relative
 /// WHEN the home dir is resolved
 /// THEN the passwd entry of the effective uid is used
 #[cfg(unix)]
 #[test]
-fn home_dir_prefers_passwd_entry_of_effective_uid() {
-    let stale = Path::new("/stale/home");
-    let other = Path::new("/another/stale/home");
+fn home_dir_ignores_relative_home_variable() {
+    let home = locations([("HOME", Path::new("relative/home"))]).dir(Dir::Home).unwrap();
 
-    let first = locations([("HOME", stale)]).dir(Dir::Home).unwrap();
-    let second = locations([("HOME", other)]).dir(Dir::Home).unwrap();
-
-    assert_eq!(first, second);
-    assert_ne!(first, stale);
-    assert!(first.is_absolute());
+    assert!(home.is_absolute());
 }
 
 /// GIVEN a custom application
@@ -177,11 +202,13 @@ fn custom_app_uses_its_own_name_and_ignores_ggshield_overrides() {
         ("GG_USER_HOME_DIR", home.as_path()),
         ("GG_CONFIG_DIR", ignored.as_path()),
         ("GG_CACHE_DIR", ignored.as_path()),
+        ("GG_DATA_DIR", ignored.as_path()),
     ])
     .with_app(App::named("tool"));
 
     let config = locations.dir(Dir::Config).unwrap();
     let cache = locations.dir(Dir::Cache).unwrap();
+    let data = locations.dir(Dir::Data).unwrap();
 
     let cache_suffix =
         if cfg!(windows) { Path::new("tool").join("Cache") } else { PathBuf::from("tool") };
@@ -189,6 +216,8 @@ fn custom_app_uses_its_own_name_and_ignores_ggshield_overrides() {
     assert!(cache.ends_with(&cache_suffix), "{}", cache.display());
     assert_ne!(config, ignored);
     assert_ne!(cache, ignored);
+    assert_eq!(data.file_name().unwrap(), "tool");
+    assert_ne!(data, ignored);
 }
 
 /// GIVEN a config override and no override
@@ -252,7 +281,16 @@ fn system_config_dir_is_named_after_the_app() {
 /// THEN it contains every variable the resolvers read
 #[test]
 fn env_override_names_are_listed_for_scrubbing() {
-    for name in ["GG_USER_HOME_DIR", "GG_CONFIG_DIR", "GG_CACHE_DIR", "HOME", "XDG_CONFIG_HOME"] {
+    let names = [
+        "GG_USER_HOME_DIR",
+        "GG_CONFIG_DIR",
+        "GG_CACHE_DIR",
+        "GG_DATA_DIR",
+        "HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+    ];
+    for name in names {
         assert!(Locations::ENV_VARS.contains(&name), "{name}");
     }
 }

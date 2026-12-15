@@ -45,6 +45,11 @@ pub(super) fn cache_dir(env: &Env, home: &Path, app: &str) -> PathBuf {
     config_dir(env, home, app).join("Cache")
 }
 
+/// Returns the default configuration directory.
+pub(super) fn data_dir(env: &Env, home: &Path, app: &str) -> PathBuf {
+    config_dir(env, home, app)
+}
+
 /// Returns the readable directories in the `Users` directory of every drive.
 pub(super) fn homes() -> Vec<PathBuf> {
     let mut homes = Vec::new();

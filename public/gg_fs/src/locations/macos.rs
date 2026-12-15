@@ -17,6 +17,11 @@ pub(super) fn cache_dir(_env: &Env, home: &Path, app: &str) -> PathBuf {
     home.join("Library/Caches").join(app)
 }
 
+/// Returns the application directory in `~/Library/Application Support`.
+pub(super) fn data_dir(env: &Env, home: &Path, app: &str) -> PathBuf {
+    config_dir(env, home, app)
+}
+
 /// Returns the application directory in `/Library/Application Support`.
 pub(super) fn system_config_dir(app: &str) -> Option<PathBuf> {
     Some(Path::new("/Library/Application Support").join(app))

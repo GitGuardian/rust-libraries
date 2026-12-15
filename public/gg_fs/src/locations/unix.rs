@@ -10,10 +10,10 @@ pub(super) fn env_key(name: OsString) -> OsString {
     name
 }
 
-/// Returns the home directory of the effective user.
+/// Returns `$HOME`, or the home directory of the effective user.
 pub(super) fn os_home(env: &Env) -> Option<PathBuf> {
-    let passwd = sys::passwd_home(sys::geteuid()).filter(|home| home.is_absolute());
-    passwd.or_else(|| env.absolute_path("HOME"))
+    env.absolute_path("HOME")
+        .or_else(|| sys::passwd_home(sys::geteuid()).filter(|home| home.is_absolute()))
 }
 
 /// Returns the system state directory of `app` in `base` for a root process

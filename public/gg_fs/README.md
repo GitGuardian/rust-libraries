@@ -295,9 +295,9 @@ assert_eq!(err.kind(), ErrorKind::NotFound);
 
 ## Locations
 
-`Locations` resolves the home, configuration, cache and state directories from
-an environment. An override set to an empty string counts as unset. The system
-configuration directory is shared by all users and does not depend on the
+`Locations` resolves the home, configuration, cache, data and state directories
+from an environment. An override set to an empty string counts as unset. The
+system configuration directory is shared by all users and does not depend on the
 environment.
 
 ```rust
