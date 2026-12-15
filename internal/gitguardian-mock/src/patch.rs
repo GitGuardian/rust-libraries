@@ -201,7 +201,30 @@ fn patch_endpoint_registration_path(spec: &mut Value) {
                                             "type": "object",
                                             "required": ["username"],
                                             "additionalProperties": false,
-                                            "properties": {"username": {"type": "string"}}
+                                            "properties": {
+                                                "username": {"type": "string"},
+                                                "agents": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "name",
+                                                            "hooks_installed",
+                                                            "hooks_command"
+                                                        ],
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                            "name": {"type": "string"},
+                                                            "hooks_installed": {"type": "boolean"},
+                                                            "hooks_command": {
+                                                                "type": "string",
+                                                                "nullable": true,
+                                                                "maxLength": 1024
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
