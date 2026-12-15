@@ -39,8 +39,9 @@ impl Env {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Dir {
-    /// The home directory, or `GG_USER_HOME_DIR` if set. On Unix this is the
-    /// home directory of the effective user, not `$HOME`.
+    /// The home directory, or `GG_USER_HOME_DIR` if set. On Unix this is
+    /// `$HOME` if it is an absolute path, else the home directory of the
+    /// effective user.
     Home,
     /// The configuration directory, or the override of the application if set.
     Config,

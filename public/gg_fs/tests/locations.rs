@@ -168,21 +168,26 @@ fn home_dir_honours_gg_user_home_dir_override() {
     assert_eq!(with_home(&home).dir(Dir::Home).unwrap(), home);
 }
 
-/// GIVEN HOME is stale, as under su -m or sudo -E
+/// GIVEN HOME is set to an absolute path, even under su -m or sudo -E
+/// WHEN the home dir is resolved
+/// THEN HOME is used
+#[cfg(unix)]
+#[test]
+fn home_dir_prefers_home_variable() {
+    let home = Path::new("/custom/home");
+
+    assert_eq!(locations([("HOME", home)]).dir(Dir::Home).unwrap(), home);
+}
+
+/// GIVEN HOME is relative
 /// WHEN the home dir is resolved
 /// THEN the passwd entry of the effective uid is used
 #[cfg(unix)]
 #[test]
-fn home_dir_prefers_passwd_entry_of_effective_uid() {
-    let stale = Path::new("/stale/home");
-    let other = Path::new("/another/stale/home");
+fn home_dir_ignores_relative_home_variable() {
+    let home = locations([("HOME", Path::new("relative/home"))]).dir(Dir::Home).unwrap();
 
-    let first = locations([("HOME", stale)]).dir(Dir::Home).unwrap();
-    let second = locations([("HOME", other)]).dir(Dir::Home).unwrap();
-
-    assert_eq!(first, second);
-    assert_ne!(first, stale);
-    assert!(first.is_absolute());
+    assert!(home.is_absolute());
 }
 
 /// GIVEN a custom application
