@@ -262,6 +262,57 @@ fn write_keeps_mode_of_existing_file() {
     assert_eq!(support::unix::mode_of(&file), 0o640);
 }
 
+/// GIVEN a file whose group differs from the one a new file in its folder gets
+/// WHEN it is rewritten with default options, then with `keep_owner`
+/// THEN the first new file gets the group of the folder, and the second keeps
+/// the owner and group of the old file
+#[cfg(unix)]
+#[test]
+fn write_keeps_owner_and_group_only_when_asked() {
+    let scratch = Scratch::new();
+    let file = scratch.write("a.txt", "old");
+    let (uid, default_gid) = support::unix::owner_of(&file);
+    let Some(gid) = support::unix::other_group(default_gid) else { return };
+    support::unix::chown(&file, uid, gid);
+
+    write(&file, "new").unwrap();
+    assert_eq!(support::unix::owner_of(&file), (uid, default_gid));
+
+    support::unix::chown(&file, uid, gid);
+    let inode = support::unix::inode_of(&file);
+    let options = WriteOptions { keep_owner: true, ..WriteOptions::private() };
+    write_with(&file, "newer", &options).unwrap();
+    assert_ne!(support::unix::inode_of(&file), inode);
+    assert_eq!(support::unix::owner_of(&file), (uid, gid));
+}
+
+/// GIVEN root and a file owned by another user
+/// WHEN root rewrites it with `keep_owner`, with the default and the private
+/// mode
+/// THEN the new file keeps the owner and group of the old one, and gets the
+/// mode of the options
+#[cfg(unix)]
+#[test]
+fn root_write_keeps_the_owner_of_a_file_of_another_user_when_asked() {
+    if !support::unix::is_root() {
+        return;
+    }
+    let scratch = Scratch::new();
+    let file = scratch.write("a.txt", "old");
+    support::unix::chown(&file, 1, 1);
+    support::unix::set_mode(&file, 0o640);
+
+    write_with(&file, "new", &WriteOptions { keep_owner: true, ..WriteOptions::default() })
+        .unwrap();
+    assert_eq!(support::unix::owner_of(&file), (1, 1));
+    assert_eq!(support::unix::mode_of(&file), 0o640);
+
+    write_with(&file, "newer", &WriteOptions { keep_owner: true, ..WriteOptions::private() })
+        .unwrap();
+    assert_eq!(support::unix::owner_of(&file), (1, 1));
+    assert_eq!(support::unix::mode_of(&file), 0o600);
+}
+
 /// GIVEN a file with nlink greater than one
 /// WHEN it is rewritten with default options
 /// THEN it is overwritten in place and every link sees the new content
