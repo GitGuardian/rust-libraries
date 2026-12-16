@@ -622,7 +622,7 @@ dependencies = [
 
 [[package]]
 name = "gg_credential_store"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "chrono",
  "core-foundation",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "gg_machine_info"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "core-foundation",
  "gg_fs 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
