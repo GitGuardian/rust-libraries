@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.4...gg_credential_store-v0.2.5) - 2026-12-16
+
+### Added
+
+- *(gg_credential_store)* add CredentialStore::find_instance
+
+### Fixed
+
+- use gg_fs 0.6.0
+
 ## [0.2.4](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.3...gg_credential_store-v0.2.4) - 2026-12-10
 
 ### Other
