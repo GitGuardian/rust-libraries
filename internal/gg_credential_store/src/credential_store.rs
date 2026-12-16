@@ -240,6 +240,38 @@ impl CredentialStore {
         Ok(outcome)
     }
 
+    /// Returns the URL of the instance in `auth_config.yaml` whose name or URL is
+    /// `name_or_url`, or `None` if there is none. An instance whose name or URL is
+    /// written exactly as `name_or_url` comes first. Otherwise `name_or_url` is
+    /// compared as a dashboard URL, as [`CredentialStore::set_setting`] does: a
+    /// bare host, a trailing `/` or `/v1`, letter case and `:443` make no
+    /// difference. Among several matches, the first in the file wins.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `auth_config.yaml` cannot be read or is malformed, or if the
+    /// instance found has a malformed URL.
+    pub fn find_instance(
+        &self,
+        name_or_url: &str,
+    ) -> Result<Option<DashboardUrl>, CredentialStoreError> {
+        let config = AuthConfig::load(&self.auth_config)?;
+        let exact = config
+            .instances
+            .iter()
+            .find(|entry| entry.name.as_deref() == Some(name_or_url) || entry.url == name_or_url);
+        let found = exact.or_else(|| {
+            let url = name_or_url.parse::<DashboardUrl>().ok()?;
+            config.instance(&url)
+        });
+        let Some(entry) = found else {
+            return Ok(None);
+        };
+        entry.url.parse().map(Some).map_err(|err: gg_url::Error| {
+            CredentialStoreError::at(&self.auth_config, Cause::Malformed(err.to_string()))
+        })
+    }
+
     /// Returns the instance this device is enrolled with, if any.
     ///
     /// # Errors
@@ -1119,6 +1151,57 @@ mod tests {
 
         assert!(matches!(err.cause(), Cause::Malformed(_)), "{err}");
         assert_eq!(err.path(), Some(path.as_path()));
+    }
+
+    /// GIVEN two instances, one of them named
+    /// WHEN an instance is looked up by name, by URL with or without a trailing
+    /// slash, and by an unknown name or URL
+    /// THEN the URL of the matching instance is returned, and none for the
+    /// unknown ones
+    #[parameterized(
+        by_name = { "onprem", Some(ONPREM) },
+        by_url = { SAAS, Some(SAAS) },
+        by_url_with_trailing_slash = { "https://gitguardian.example.com/", Some(ONPREM) },
+        unknown_name = { "staging", None },
+        unknown_url = { "https://other.example.com", None },
+    )]
+    fn find_instance_matches_name_or_url(name_or_url: &str, expected: Option<&str>) {
+        let dir = TempDir::new("credential_store").unwrap();
+        let store = store_with(&dir, TWO_INSTANCES_WITH_EXPIRY, None);
+
+        let found = store.find_instance(name_or_url).unwrap();
+
+        assert_eq!(found, expected.map(url));
+    }
+
+    /// GIVEN an instance at `https://prod`, then an instance named `prod`
+    /// WHEN `prod` is looked up
+    /// THEN the named instance is returned, as an exact name comes before a
+    /// parsed URL
+    #[test]
+    fn find_instance_prefers_exact_name_to_parsed_url() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let contents = "instances:\n- accounts:\n  - null\n  url: https://prod\n- accounts:\n  - \
+                        null\n  name: prod\n  url: https://gitguardian.example.com\n";
+        let store = store_with(&dir, contents, None);
+
+        let found = store.find_instance("prod").unwrap();
+
+        assert_eq!(found, Some(url(ONPREM)));
+    }
+
+    /// GIVEN a named instance with a malformed URL
+    /// WHEN it is looked up by name
+    /// THEN the lookup fails as malformed, naming the file
+    #[test]
+    fn find_instance_with_malformed_url_fails() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let store = store_with(&dir, &format!("instances:\n{BAD_INSTANCE}  name: bad\n"), None);
+
+        let err = store.find_instance("bad").unwrap_err();
+
+        assert!(matches!(err.cause(), Cause::Malformed(_)), "{err}");
+        assert_eq!(err.path(), Some(store.auth_config.as_path()));
     }
 
     /// GIVEN a global lifetime and one for an instance
