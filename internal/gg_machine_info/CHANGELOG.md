@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2](https://github.com/GitGuardian/rust-libraries/compare/gg_machine_info-v0.2.1...gg_machine_info-v0.2.2) - 2026-12-17
+
+### Fixed
+
+- use gg_fs 0.7.0
+
 ## [0.2.1](https://github.com/GitGuardian/rust-libraries/compare/gg_machine_info-v0.2.0...gg_machine_info-v0.2.1) - 2026-12-16
 
 ### Fixed
