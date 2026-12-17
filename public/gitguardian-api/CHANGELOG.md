@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.6.0...gitguardian-api-v0.6.1) - 2026-12-17
+
+### Added
+
+- *(gitguardian-api)* add the agent activity requests
+
 ## [0.6.0](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.5.3...gitguardian-api-v0.6.0) - 2026-12-15
 
 ### Added
