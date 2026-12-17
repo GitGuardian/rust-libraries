@@ -40,6 +40,11 @@ pub struct WriteOptions {
     /// Whether to overwrite an existing file in place, keeping its inode, owner
     /// and mode. The write is not atomic. Defaults to `false`.
     pub in_place: bool,
+    /// Whether the new file that replaces an existing one takes the owner and
+    /// group of the old file, where the process may set them and its user
+    /// namespace maps them. A file overwritten in place always keeps them.
+    /// Has no effect on Windows. Defaults to `false`.
+    pub keep_owner: bool,
     /// Whether to leave the file, and its modification time, untouched if it
     /// already has the new contents and, for [`Mode::Exact`] and
     /// [`Mode::WorldReadable`], that mode.
@@ -57,6 +62,7 @@ impl Default for WriteOptions {
             durable: false,
             follow_symlinks: false,
             in_place: false,
+            keep_owner: false,
             skip_unchanged: false,
         }
     }
@@ -81,7 +87,8 @@ impl WriteOptions {
 /// This function will create the file if it does not exist, and will entirely
 /// replace its contents if it does. The replacement is atomic. Other processes
 /// observe either the old or the new contents. The new file does not keep the
-/// owner, extended attributes, ACL or attributes of the old one. A file with
+/// extended attributes, ACL or attributes of the old one, nor its owner unless
+/// [`WriteOptions::keep_owner`] is set. A file with
 /// several hard links is overwritten in place instead, see
 /// [`WriteOptions::break_hardlinks`].
 ///
@@ -188,6 +195,10 @@ fn replace(
         Ok((file, temp))
     })?;
     file.write_all(contents)
+        .and_then(|()| match existing {
+            Some(metadata) if options.keep_owner => imp::keep_owner(&file, metadata),
+            _ => Ok(()),
+        })
         .and_then(|()| imp::set_new_mode(&file, mode))
         .and_then(|()| if options.durable { file.sync_all() } else { Ok(()) })
         .and_then(|()| fs::rename(&temp, path))

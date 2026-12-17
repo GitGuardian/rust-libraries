@@ -17,6 +17,11 @@ pub(super) fn create_temp(path: &Path, mode: Mode) -> io::Result<fs::File> {
 }
 
 /// Does nothing.
+pub(super) fn keep_owner(_file: &fs::File, _original: &Metadata) -> io::Result<()> {
+    Ok(())
+}
+
+/// Does nothing.
 pub(super) fn set_new_mode(_file: &fs::File, _mode: Mode) -> io::Result<()> {
     Ok(())
 }
