@@ -16,7 +16,7 @@ homepage.workspace = true
 workspace = true
 
 [dependencies]
-gg_fs = "0.6.0"
+gg_fs = "0.7.0"
 uuid = { version = "1", default-features = false, features = ["std", "v4"] }
 
 [target.'cfg(unix)'.dependencies]
