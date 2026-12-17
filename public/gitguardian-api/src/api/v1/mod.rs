@@ -1,3 +1,4 @@
+pub mod agent_activity;
 pub mod api_token;
 pub mod custom_host;
 pub mod endpoint_deployment;
