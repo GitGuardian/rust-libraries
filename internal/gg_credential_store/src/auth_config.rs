@@ -82,6 +82,8 @@ impl AuthConfig {
         }
     }
 
+    /// Writes the config to `path` with mode 0600. A replaced file keeps its
+    /// owner and group where the process may set them.
     pub(crate) fn save(&self, path: &Path) -> Result<(), CredentialStoreError> {
         let yaml = serde_yaml_ng::to_string(self).map_err(|err| {
             let err = io::Error::new(io::ErrorKind::InvalidData, err.to_string());
@@ -90,7 +92,8 @@ impl AuthConfig {
         if let Some(dir) = path.parent() {
             gg_fs::create_dir_all(dir).map_err(CredentialStoreError::write)?;
         }
-        gg_fs::write_with(path, yaml, &WriteOptions::private()).map_err(CredentialStoreError::write)
+        let options = WriteOptions { keep_owner: true, ..WriteOptions::private() };
+        gg_fs::write_with(path, yaml, &options).map_err(CredentialStoreError::write)
     }
 
     pub(crate) fn parse(text: &str) -> Result<Self, serde_yaml_ng::Error> {

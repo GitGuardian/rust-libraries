@@ -1695,10 +1695,13 @@ mod tests {
     /// GIVEN root, and an `auth_config.yaml` owned by the owner of the home
     /// directory
     /// WHEN root changes a setting
-    /// THEN the file is read and the setting is written
+    /// THEN the setting is written, and the file keeps its owner, its group and
+    /// mode 0600
     #[cfg(unix)]
     #[test]
     fn root_changes_a_setting_in_the_file_of_the_home_owner() {
+        use std::os::unix::fs::MetadataExt;
+
         let dir = TempDir::new("credential_store").unwrap();
         let Some(owner) = home_owner_for_root(&dir) else { return };
         let store = store_with(&dir, LOGIN_CLEARTEXT_NO_EXPIRY, None);
@@ -1708,6 +1711,9 @@ mod tests {
         store.set_setting(setting).unwrap();
 
         assert_eq!(store.default_token_lifetime(None).unwrap(), Some(5));
+        let metadata = fs::metadata(&store.auth_config).unwrap();
+        assert_eq!((metadata.uid(), metadata.gid()), (owner, owner));
+        assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
     }
 
     /// GIVEN root, and an `auth_config.yaml` owned by a user other than root and
