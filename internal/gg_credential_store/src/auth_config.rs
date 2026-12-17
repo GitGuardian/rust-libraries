@@ -70,9 +70,10 @@ impl AuthConfig {
     }
 
     /// Reads the file at `path`. Returns an empty config if the file does not
-    /// exist.
+    /// exist. Fails unless the file is owned by the caller, root or the owner of
+    /// the home directory.
     pub(crate) fn load(path: &Path) -> Result<Self, CredentialStoreError> {
-        let options = ReadOptions { trust: Trust::Caller, ..ReadOptions::default() };
+        let options = ReadOptions { trust: Trust::RootOrHomeOwner, ..ReadOptions::default() };
         match gg_fs::read_to_string_with(path, &options) {
             Ok(text) => Self::parse(&text)
                 .map_err(|err| CredentialStoreError::at(path, Cause::Malformed(err.to_string()))),

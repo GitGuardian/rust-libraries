@@ -532,6 +532,21 @@ mod tests {
         }
     }
 
+    /// Returns the owner of the home directory, or `None` unless the tests run
+    /// as root and the home directory belongs to another user.
+    #[cfg(unix)]
+    fn home_owner_for_root(dir: &TempDir) -> Option<u32> {
+        use std::os::unix::fs::MetadataExt;
+
+        let probe = dir.path().join("probe");
+        fs::write(&probe, "").unwrap();
+        if fs::metadata(&probe).unwrap().uid() != 0 {
+            return None;
+        }
+        let home = Locations::current().dir(gg_fs::locations::Dir::Home).ok()?;
+        Some(fs::metadata(home).ok()?.uid()).filter(|&uid| uid != 0)
+    }
+
     fn in_memory(items: &[(&str, &str)]) -> Option<OsStore> {
         let os_store = OsStore::InMemory(InMemoryOsStore::default());
         for (account, token) in items {
@@ -1674,6 +1689,42 @@ mod tests {
 
         store.set_setting(setting).unwrap();
 
+        assert_eq!(file_text(&store), LOGIN_CLEARTEXT_NO_EXPIRY);
+    }
+
+    /// GIVEN root, and an `auth_config.yaml` owned by the owner of the home
+    /// directory
+    /// WHEN root changes a setting
+    /// THEN the file is read and the setting is written
+    #[cfg(unix)]
+    #[test]
+    fn root_changes_a_setting_in_the_file_of_the_home_owner() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let Some(owner) = home_owner_for_root(&dir) else { return };
+        let store = store_with(&dir, LOGIN_CLEARTEXT_NO_EXPIRY, None);
+        std::os::unix::fs::chown(&store.auth_config, Some(owner), Some(owner)).unwrap();
+        let setting = Setting::DefaultTokenLifetime { instance: None, days: Some(5) };
+
+        store.set_setting(setting).unwrap();
+
+        assert_eq!(store.default_token_lifetime(None).unwrap(), Some(5));
+    }
+
+    /// GIVEN root, and an `auth_config.yaml` owned by a user other than root and
+    /// the owner of the home directory
+    /// WHEN root changes a setting
+    /// THEN the file is refused and left unchanged
+    #[cfg(unix)]
+    #[test]
+    fn root_refuses_the_file_of_another_user() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let Some(owner) = home_owner_for_root(&dir) else { return };
+        let other = if owner == 1 { 2 } else { 1 };
+        let store = store_with(&dir, LOGIN_CLEARTEXT_NO_EXPIRY, None);
+        std::os::unix::fs::chown(&store.auth_config, Some(other), Some(other)).unwrap();
+        let setting = Setting::DefaultTokenLifetime { instance: None, days: Some(5) };
+
+        assert!(store.set_setting(setting).is_err());
         assert_eq!(file_text(&store), LOGIN_CLEARTEXT_NO_EXPIRY);
     }
 
