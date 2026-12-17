@@ -1,3 +1,5 @@
+pub mod agent_activity;
+pub mod ai_discovery;
 pub mod api_token;
 pub mod custom_host;
 pub mod custom_tag;
@@ -12,6 +14,7 @@ pub mod invitation;
 pub mod jwt;
 pub mod machine_token;
 pub mod r#match;
+pub mod mcp_activity;
 pub mod member;
 pub mod oauth_token;
 pub mod page;
