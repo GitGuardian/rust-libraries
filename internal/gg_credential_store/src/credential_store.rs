@@ -302,6 +302,21 @@ impl CredentialStore {
         Ok(own.or(config.default_token_lifetime))
     }
 
+    /// Returns the lifetime in days of new tokens that `instance` sets in
+    /// `auth_config.yaml`, without the global setting. Returns `None` if the
+    /// instance is not in the file or sets no lifetime.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `auth_config.yaml` cannot be read or is malformed.
+    pub fn instance_default_token_lifetime(
+        &self,
+        instance: &DashboardUrl,
+    ) -> Result<Option<u32>, CredentialStoreError> {
+        let config = AuthConfig::load(&self.auth_config)?;
+        Ok(config.instance(instance).and_then(|entry| entry.default_token_lifetime))
+    }
+
     /// Returns the machine token for a read of `instance` that requires
     /// `required_scopes`, or the reason it is skipped.
     fn read_machine_token(
@@ -1232,6 +1247,26 @@ mod tests {
         let store = store_with(&dir, CONFIG_SET_WITHOUT_LOGIN, None);
 
         let lifetime = store.default_token_lifetime(instance.map(url).as_ref()).unwrap();
+
+        assert_eq!(lifetime, expected);
+    }
+
+    /// GIVEN a global lifetime, an instance with its own lifetime and an instance
+    /// without one
+    /// WHEN the lifetime of each instance, and of an instance not in the file, is
+    /// asked for
+    /// THEN only the instance with its own lifetime has one
+    #[parameterized(
+        own = { "https://dashboard.eu1.gitguardian.com", Some(30) },
+        without_own = { SAAS, None },
+        absent = { ONPREM, None },
+    )]
+    fn instance_default_token_lifetime_ignores_global(instance: &str, expected: Option<u32>) {
+        let dir = TempDir::new("credential_store").unwrap();
+        let contents = format!("{CONFIG_SET_WITHOUT_LOGIN}- accounts:\n  - null\n  url: {SAAS}\n");
+        let store = store_with(&dir, &contents, None);
+
+        let lifetime = store.instance_default_token_lifetime(&url(instance)).unwrap();
 
         assert_eq!(lifetime, expected);
     }
