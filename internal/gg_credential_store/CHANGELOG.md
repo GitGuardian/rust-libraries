@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.8](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.7...gg_credential_store-v0.2.8) - 2026-12-21
+
+### Added
+
+- *(gg_credential_store)* add CredentialStore::instance_default_token_lifetime
+
 ## [0.2.7](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.6...gg_credential_store-v0.2.7) - 2026-12-17
 
 ### Fixed
