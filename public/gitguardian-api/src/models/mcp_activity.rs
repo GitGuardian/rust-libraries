@@ -1,3 +1,5 @@
+use std::fmt;
+
 use chrono::{DateTime, FixedOffset};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -5,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::models::ai_discovery::UserInfo;
 
 /// Call of an MCP tool by an AI agent.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct McpActivity {
     pub user: UserInfo,
     /// Name of the tool.
@@ -24,6 +26,21 @@ pub struct McpActivity {
     /// microseconds when the time has a fraction of a second, or as `null`.
     #[serde(serialize_with = "serialize_timestamp")]
     pub timestamp: Option<DateTime<FixedOffset>>,
+}
+
+/// Leaves out `input`, which may hold secrets the agent passed to the tool.
+impl fmt::Debug for McpActivity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("McpActivity")
+            .field("user", &self.user)
+            .field("tool", &self.tool)
+            .field("server", &self.server)
+            .field("agent", &self.agent)
+            .field("model", &self.model)
+            .field("cwd", &self.cwd)
+            .field("timestamp", &self.timestamp)
+            .finish_non_exhaustive()
+    }
 }
 
 impl McpActivity {
@@ -60,6 +77,15 @@ pub struct McpActivityBulkResult {
     pub skipped: u64,
 }
 
+/// What the MCP policies of the workspace decide about one [`McpActivity`].
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct McpActivityVerdict {
+    /// Whether the agent may call the tool.
+    pub allowed: bool,
+    /// Why the call is refused, empty when it is allowed.
+    pub reason: String,
+}
+
 fn serialize_timestamp<S: Serializer>(
     timestamp: &Option<DateTime<FixedOffset>>,
     serializer: S,
@@ -94,6 +120,20 @@ mod tests {
         );
         activity.timestamp = timestamp.map(|text| DateTime::parse_from_rfc3339(text).unwrap());
         activity
+    }
+
+    /// GIVEN an activity whose input holds a token
+    /// WHEN formatting it with `Debug`
+    /// THEN the output names the tool and leaves out the input
+    #[test]
+    fn debug_leaves_out_the_input() {
+        let mut activity = activity(None);
+        activity.input.insert("token".to_owned(), json!("secret-value"));
+
+        let debug = format!("{activity:?}");
+
+        assert!(debug.contains("get_repo"), "{debug}");
+        assert!(!debug.contains("secret-value"), "{debug}");
     }
 
     /// GIVEN an activity with a time
