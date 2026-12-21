@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::error::{ApiError, BuildError};
 use crate::models::agent_activity::{AgentActivityRecord, AgentActivityResult};
 use crate::models::ai_discovery::{AiDiscovery, UserInfo};
-use crate::models::mcp_activity::{McpActivity, McpActivityBulkResult};
+use crate::models::mcp_activity::{McpActivity, McpActivityBulkResult, McpActivityVerdict};
 use crate::util::json::{expect_json, json_body};
 use crate::{ApiCall, ApiConfig};
 
@@ -30,6 +30,34 @@ impl ApiCall for SendAiDiscovery {
     fn build(&self, config: &ApiConfig) -> Result<Request<Bytes>, BuildError> {
         let url = config.v1_endpoint("agent-activity/discovery")?;
         json_body(config.request(Method::POST, &url), &self.discovery)
+    }
+
+    fn parse(&self, response: Response<Bytes>) -> Result<Self::Output, ApiError> {
+        expect_json(response, StatusCode::OK)
+    }
+}
+
+/// Log one call of an MCP tool by an AI agent, and get the verdict of the MCP
+/// policies of the workspace on it.
+///
+/// `POST /v1/agent-activity/mcp-activity`, answering `200` with the verdict.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogMcpActivity {
+    pub activity: McpActivity,
+}
+
+impl LogMcpActivity {
+    pub fn new(activity: McpActivity) -> Self {
+        Self { activity }
+    }
+}
+
+impl ApiCall for LogMcpActivity {
+    type Output = McpActivityVerdict;
+
+    fn build(&self, config: &ApiConfig) -> Result<Request<Bytes>, BuildError> {
+        let url = config.v1_endpoint("agent-activity/mcp-activity")?;
+        json_body(config.request(Method::POST, &url), &self.activity)
     }
 
     fn parse(&self, response: Response<Bytes>) -> Result<Self::Output, ApiError> {
@@ -241,13 +269,8 @@ mod tests {
         assert!(detail.contains("Missing scope"), "{detail}");
     }
 
-    /// GIVEN one MCP activity
-    /// WHEN building the bulk request
-    /// THEN it posts the activities as JSON to `/v1/agent-activity/mcp-activity/bulk`
-    #[test]
-    fn builds_mcp_activities_request() {
-        let config = ApiConfig::new("api-key").unwrap();
-        let activity = McpActivity::new(
+    fn mcp_activity() -> McpActivity {
+        McpActivity::new(
             user(),
             "get_repo",
             "github",
@@ -255,7 +278,66 @@ mod tests {
             "claude-sonnet-4-5",
             "/srv/app",
             Map::new(),
+        )
+    }
+
+    /// GIVEN one MCP activity
+    /// WHEN building the request that logs it
+    /// THEN it posts the activity itself as JSON to `/v1/agent-activity/mcp-activity`
+    #[test]
+    fn builds_mcp_activity_request() {
+        let config = ApiConfig::new("api-key").unwrap();
+
+        let request = LogMcpActivity::new(mcp_activity()).build(&config).unwrap();
+
+        assert_eq!(request.method(), Method::POST);
+        assert_eq!(
+            request.uri().to_string(),
+            "https://api.gitguardian.com/v1/agent-activity/mcp-activity"
         );
+        let body: Value = serde_json::from_slice(request.body()).unwrap();
+        assert_eq!(body, serde_json::to_value(mcp_activity()).unwrap());
+    }
+
+    /// GIVEN verdicts that allow and refuse the call
+    /// WHEN parsing them
+    /// THEN each holds the decision and its reason
+    #[yare::parameterized(
+        allowed = { json!({"allowed": true, "reason": ""}), true, "" },
+        refused = {
+            json!({"allowed": false, "reason": "Blocked by policy"}),
+            false,
+            "Blocked by policy",
+        },
+    )]
+    fn parses_mcp_activity_answer(body: Value, allowed: bool, reason: &str) {
+        let answer = LogMcpActivity::new(mcp_activity()).parse(response(StatusCode::OK, body));
+
+        assert_eq!(answer.unwrap(), McpActivityVerdict { allowed, reason: reason.into() });
+    }
+
+    /// GIVEN a verdict answer with an error status
+    /// WHEN parsing it
+    /// THEN it is a status error that holds the detail
+    #[test]
+    fn parses_mcp_activity_error() {
+        let answer = LogMcpActivity::new(mcp_activity())
+            .parse(response(StatusCode::UNAUTHORIZED, json!({"detail": "Invalid API key."})));
+
+        let ApiError::Status { status, detail } = answer.unwrap_err() else {
+            panic!("expected a status error");
+        };
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(detail.contains("Invalid API key."), "{detail}");
+    }
+
+    /// GIVEN one MCP activity
+    /// WHEN building the bulk request
+    /// THEN it posts the activities as JSON to `/v1/agent-activity/mcp-activity/bulk`
+    #[test]
+    fn builds_mcp_activities_request() {
+        let config = ApiConfig::new("api-key").unwrap();
+        let activity = mcp_activity();
 
         let request = LogMcpActivities::new(vec![activity.clone()]).build(&config).unwrap();
 

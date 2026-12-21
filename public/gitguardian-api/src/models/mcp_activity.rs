@@ -60,6 +60,15 @@ pub struct McpActivityBulkResult {
     pub skipped: u64,
 }
 
+/// What the MCP policies of the workspace decide about one [`McpActivity`].
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct McpActivityVerdict {
+    /// Whether the agent may call the tool.
+    pub allowed: bool,
+    /// Why the call is refused, empty when it is allowed.
+    pub reason: String,
+}
+
 fn serialize_timestamp<S: Serializer>(
     timestamp: &Option<DateTime<FixedOffset>>,
     serializer: S,
