@@ -1,0 +1,12 @@
+# Dependabot's cooldown does not cover transitive crates. Needs cargo 1.100.
+[registry]
+global-min-publish-age = "3 days"
+
+# Skips the cooldown for our own crates only. Their new dependencies skip it too.
+[alias]
+update-own = [
+    "update",
+    "--config", "resolver.incompatible-publish-age='allow'",
+    "-p", "registry+https://github.com/rust-lang/crates.io-index#gg_fs",
+    "-p", "registry+https://github.com/rust-lang/crates.io-index#gg_url",
+]
