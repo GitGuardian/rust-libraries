@@ -416,7 +416,10 @@ impl CredentialStore {
         if let Some(expire_at) = account.expire_at
             && expire_at <= Utc::now()
         {
-            return Err(CredentialStoreError::for_instance(instance, Cause::Expired(expire_at)));
+            return Err(CredentialStoreError::for_instance(
+                instance,
+                Cause::Expired(expire_at.to_utc()),
+            ));
         }
         if let AccountToken::Cleartext(token) = &account.token {
             let source = Source::UserFile { machine_token_skipped: skipped };
@@ -514,7 +517,7 @@ impl CredentialStore {
             ),
         };
         let account = Account {
-            expire_at: info.expire_at,
+            expire_at: info.expire_at.map(|date| date.fixed_offset()),
             token,
             token_name: info.name.clone(),
             token_type: info.token_type.clone(),
@@ -1194,6 +1197,7 @@ mod tests {
                 name: name.to_owned(),
                 scopes: Vec::new(),
             },
+            expire_at: None,
             token,
         };
         let in_os_store = StoredInstance {
@@ -1215,6 +1219,24 @@ mod tests {
             account: Some(account(1, "n", AccountToken::Cleartext("t".to_owned()))),
         };
         assert_eq!(instances, [in_os_store, logged_out, malformed_url]);
+    }
+
+    /// GIVEN a token with an expiry date that has an offset
+    /// WHEN the instances are read
+    /// THEN the account has the date with that offset, and its info the date in UTC
+    #[test]
+    fn instances_keeps_the_offset_of_the_expiry_date() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let contents = LOGIN_CLEARTEXT_NO_EXPIRY
+            .replace("expire_at: null", "expire_at: 2099-01-01T01:00:00+02:00");
+        let store = store_with(&dir, &contents, None);
+
+        let instances = store.instances().unwrap();
+
+        let account = instances.first().and_then(|instance| instance.account.as_ref()).unwrap();
+        assert_eq!(account.expire_at.unwrap().to_rfc3339(), "2099-01-01T01:00:00+02:00");
+        let in_utc = Utc.with_ymd_and_hms(2098, 12, 31, 23, 0, 0).unwrap();
+        assert_eq!(account.info.expire_at, Some(in_utc));
     }
 
     /// GIVEN no record, or a record

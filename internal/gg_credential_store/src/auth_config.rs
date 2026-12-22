@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, FixedOffset};
 use gg_fs::locations::{Dir, Locations};
 use gg_fs::{ReadOptions, Trust, WriteOptions};
 use gg_url::DashboardUrl;
@@ -42,8 +42,9 @@ pub(crate) struct Instance {
 /// The token of an instance and its details.
 #[derive(Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub(crate) struct Account {
+    /// The expiry date with the offset of the file. It is written with the same offset.
     #[serde(default, alias = "expire-at")]
-    pub(crate) expire_at: Option<DateTime<Utc>>,
+    pub(crate) expire_at: Option<DateTime<FixedOffset>>,
     pub(crate) token: AccountToken,
     #[serde(alias = "token-name")]
     pub(crate) token_name: String,
@@ -114,7 +115,7 @@ impl Account {
     pub(crate) fn info(&self) -> TokenInfo {
         TokenInfo {
             token_type: self.token_type.clone(),
-            expire_at: self.expire_at,
+            expire_at: self.expire_at.map(|date| date.to_utc()),
             workspace_id: self.workspace_id,
             name: self.token_name.clone(),
             scopes: Vec::new(),
@@ -138,8 +139,11 @@ impl From<Instance> for StoredInstance {
             url: instance.url,
             name: instance.name,
             default_token_lifetime: instance.default_token_lifetime,
-            account: account
-                .map(|account| StoredAccount { info: account.info(), token: account.token }),
+            account: account.map(|account| StoredAccount {
+                info: account.info(),
+                expire_at: account.expire_at,
+                token: account.token,
+            }),
         }
     }
 }
@@ -191,6 +195,25 @@ mod tests {
         let written = serde_yaml_ng::to_string(&AuthConfig::parse(text).unwrap()).unwrap();
 
         assert_eq!(written, text);
+    }
+
+    /// GIVEN a file with an expiry date
+    /// WHEN it is parsed and written again
+    /// THEN a date in UTC is written with `Z`, and another one keeps its offset
+    #[parameterized(
+        utc = { "2099-01-01T01:00:00+00:00", "2099-01-01T01:00:00Z" },
+        utc_with_z = { "2099-01-01T01:00:00Z", "2099-01-01T01:00:00Z" },
+        positive_offset = { "2099-01-01T01:00:00+02:00", "2099-01-01T01:00:00+02:00" },
+        negative_offset = { "2099-01-01T01:00:00-05:30", "2099-01-01T01:00:00-05:30" },
+    )]
+    fn expiry_date_is_written_with_its_offset(read: &str, expected: &str) {
+        let file = |date| {
+            LOGIN_CLEARTEXT_NO_EXPIRY.replace("expire_at: null", &format!("expire_at: {date}"))
+        };
+
+        let written = serde_yaml_ng::to_string(&AuthConfig::parse(&file(read)).unwrap()).unwrap();
+
+        assert_eq!(written, file(expected));
     }
 
     /// GIVEN an account whose token is the marker
