@@ -164,6 +164,22 @@ impl CredentialStore {
         config.save(&self.auth_config)
     }
 
+    /// Removes the global lifetime of new tokens and that of every instance from
+    /// `auth_config.yaml`. Creates the file if it does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `auth_config.yaml` cannot be read, is malformed or cannot be
+    /// written.
+    pub fn clear_default_token_lifetimes(&self) -> Result<(), CredentialStoreError> {
+        let mut config = AuthConfig::load(&self.auth_config)?;
+        config.default_token_lifetime = None;
+        for instance in &mut config.instances {
+            instance.default_token_lifetime = None;
+        }
+        config.save(&self.auth_config)
+    }
+
     /// Returns the token to use for `instance`.
     ///
     /// Returns the explicit token of `request`, if any. Otherwise returns the
@@ -1783,6 +1799,24 @@ mod tests {
         store.set_setting(setting).unwrap();
 
         assert_eq!(file_text(&store), LOGIN_CLEARTEXT_NO_EXPIRY);
+    }
+
+    /// GIVEN a global lifetime, an instance with a lifetime and one with a lifetime
+    /// and a malformed URL
+    /// WHEN the lifetimes are cleared
+    /// THEN no lifetime is left, and the rest of the file is unchanged
+    #[test]
+    fn clear_default_token_lifetimes_removes_every_lifetime() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let without_lifetimes =
+            AFTER_LOGOUT.replace("https://gitguardian.example.com", "http://[malformed");
+        let contents =
+            without_lifetimes.replace("default_token_lifetime: null", "default_token_lifetime: 30");
+        let store = store_with(&dir, &contents, None);
+
+        store.clear_default_token_lifetimes().unwrap();
+
+        assert_eq!(file_text(&store), without_lifetimes);
     }
 
     /// GIVEN root, and an `auth_config.yaml` owned by the owner of the home
