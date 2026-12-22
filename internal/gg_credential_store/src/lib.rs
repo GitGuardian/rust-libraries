@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod account_token;
 mod auth_config;
 mod credential;
 mod credential_store;
@@ -15,11 +16,13 @@ mod setting;
 mod skip_reason;
 mod source;
 mod store_outcome;
+mod stored_instance;
 mod stored_token;
 mod token_info;
 
 pub use gg_url;
 
+pub use account_token::AccountToken;
 pub use credential::Credential;
 pub use credential_store::{CredentialStore, MACHINE_TOKEN_PREFIX};
 pub use delete_outcome::DeleteOutcome;
@@ -32,5 +35,6 @@ pub use setting::Setting;
 pub use skip_reason::SkipReason;
 pub use source::Source;
 pub use store_outcome::StoreOutcome;
+pub use stored_instance::{StoredAccount, StoredInstance};
 pub use stored_token::StoredToken;
 pub use token_info::{TokenInfo, TokenType};
