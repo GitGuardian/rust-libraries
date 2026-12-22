@@ -44,6 +44,8 @@ cargo test --workspace --all-features
 
 The end to end tests of `gitguardian-client` start `gitguardian-mock`. It needs Node.js and runs on Unix only.
 
+`.cargo/config.toml` makes cargo ignore crate versions published less than 3 days ago, unless `Cargo.lock` already holds them. This includes our own crates. To use a newer version, set `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` for that command.
+
 ## Adding a crate
 
 Create the crate under `public/` or `internal/`. The workspace picks it up through the `members` globs.

@@ -58,4 +58,6 @@ jobs:
         with:
           command: release
         env:
+          # gitguardian-client needs the gitguardian-api published just before it.
+          CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: allow
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
