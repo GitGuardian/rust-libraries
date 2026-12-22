@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.9...gg_credential_store-v0.3.0) - 2026-12-22
+
+### Added
+
+- *(gg_credential_store)* [**breaking**] return the expiry date of an instance with its offset
+
 ## [0.2.9](https://github.com/GitGuardian/rust-libraries/compare/gg_credential_store-v0.2.8...gg_credential_store-v0.2.9) - 2026-12-22
 
 ### Added
