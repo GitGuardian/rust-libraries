@@ -1,3 +1,5 @@
+use chrono::{DateTime, FixedOffset};
+
 use crate::{AccountToken, TokenInfo};
 
 /// An instance in `auth_config.yaml`.
@@ -18,6 +20,9 @@ pub struct StoredInstance {
 pub struct StoredAccount {
     /// The details of the token.
     pub info: TokenInfo,
+    /// The expiry date of the token with the offset of the file, if it has one.
+    /// `info` holds the same date in UTC.
+    pub expire_at: Option<DateTime<FixedOffset>>,
     /// The token, or the fact that it is in the OS store.
     pub token: AccountToken,
 }

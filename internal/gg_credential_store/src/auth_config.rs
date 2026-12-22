@@ -1,11 +1,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, FixedOffset};
 use gg_fs::locations::{Dir, Locations};
 use gg_fs::{ReadOptions, Trust, WriteOptions};
 use gg_url::DashboardUrl;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     AccountToken, Cause, CredentialStoreError, Location, StoredAccount, StoredInstance, TokenInfo,
@@ -42,8 +42,9 @@ pub(crate) struct Instance {
 /// The token of an instance and its details.
 #[derive(Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub(crate) struct Account {
-    #[serde(default, alias = "expire-at")]
-    pub(crate) expire_at: Option<DateTime<Utc>>,
+    /// The expiry date with the offset of the file. It is written in UTC.
+    #[serde(default, alias = "expire-at", serialize_with = "serialize_in_utc")]
+    pub(crate) expire_at: Option<DateTime<FixedOffset>>,
     pub(crate) token: AccountToken,
     #[serde(alias = "token-name")]
     pub(crate) token_name: String,
@@ -110,11 +111,18 @@ impl Instance {
     }
 }
 
+fn serialize_in_utc<S: Serializer>(
+    date: &Option<DateTime<FixedOffset>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    date.map(|date| date.to_utc()).serialize(serializer)
+}
+
 impl Account {
     pub(crate) fn info(&self) -> TokenInfo {
         TokenInfo {
             token_type: self.token_type.clone(),
-            expire_at: self.expire_at,
+            expire_at: self.expire_at.map(|date| date.to_utc()),
             workspace_id: self.workspace_id,
             name: self.token_name.clone(),
             scopes: Vec::new(),
@@ -138,8 +146,11 @@ impl From<Instance> for StoredInstance {
             url: instance.url,
             name: instance.name,
             default_token_lifetime: instance.default_token_lifetime,
-            account: account
-                .map(|account| StoredAccount { info: account.info(), token: account.token }),
+            account: account.map(|account| StoredAccount {
+                info: account.info(),
+                expire_at: account.expire_at,
+                token: account.token,
+            }),
         }
     }
 }
