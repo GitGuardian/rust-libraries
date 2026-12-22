@@ -6,13 +6,13 @@ use chrono::Utc;
 use gg_fs::locations::Locations;
 use gg_url::DashboardUrl;
 
-use crate::auth_config::{Account, AccountToken, AuthConfig, Instance};
+use crate::auth_config::{Account, AuthConfig, Instance};
 use crate::machine_credential::MachineCredential;
 use crate::os_store::{OsStore, Scope};
 use crate::{
-    Cause, Credential, CredentialStoreError, DeleteOutcome, ListOutcome, OsStoreErrorReason,
-    ReadRequest, Setting, SkipReason, Source, StoreOutcome, StoredToken, TokenInfo,
-    UnreadableEntry,
+    AccountToken, Cause, Credential, CredentialStoreError, DeleteOutcome, ListOutcome,
+    OsStoreErrorReason, ReadRequest, Setting, SkipReason, Source, StoreOutcome, StoredInstance,
+    StoredToken, TokenInfo, UnreadableEntry,
 };
 
 /// The prefix of a machine token.
@@ -238,6 +238,18 @@ impl CredentialStore {
             }
         }
         Ok(outcome)
+    }
+
+    /// Returns the instances of `auth_config.yaml`, in the order of the file. An
+    /// instance without an account and one with a malformed URL are returned too.
+    /// The OS store is not read.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `auth_config.yaml` cannot be read or is malformed.
+    pub fn instances(&self) -> Result<Vec<StoredInstance>, CredentialStoreError> {
+        let config = AuthConfig::load(&self.auth_config)?;
+        Ok(config.instances.into_iter().map(StoredInstance::from).collect())
     }
 
     /// Returns the URL of the instance in `auth_config.yaml` whose name or URL is
@@ -516,7 +528,7 @@ mod tests {
 
     use super::*;
     use crate::os_store::{InMemoryOsStore, OsStoreFailure};
-    use crate::{Location, TokenType};
+    use crate::{Location, StoredAccount, TokenType};
 
     const AFTER_LOGOUT: &str = include_str!("../tests/fixtures/auth_config/after_logout.yaml");
     const CONFIG_SET_WITHOUT_LOGIN: &str =
@@ -1141,6 +1153,52 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    /// GIVEN an instance with a token in the OS store, a logged out one with a name
+    /// and a lifetime, and one with a token in the file and a malformed URL
+    /// WHEN the instances are read
+    /// THEN each is returned in the order of the file, with its values as written
+    #[test]
+    fn instances_returns_every_instance_as_written() {
+        let dir = TempDir::new("credential_store").unwrap();
+        let contents = AFTER_LOGOUT.replace(
+            "default_token_lifetime: null\n  name: onprem",
+            "default_token_lifetime: 0\n  name: onprem",
+        );
+        let store = store_with(&dir, &format!("{contents}{BAD_INSTANCE}"), None);
+
+        let instances = store.instances().unwrap();
+
+        let account = |workspace_id, name: &str, token| StoredAccount {
+            info: TokenInfo {
+                token_type: TokenType::PersonalAccessToken,
+                expire_at: None,
+                workspace_id,
+                name: name.to_owned(),
+                scopes: Vec::new(),
+            },
+            token,
+        };
+        let in_os_store = StoredInstance {
+            url: SAAS.to_owned(),
+            name: None,
+            default_token_lifetime: None,
+            account: Some(account(42, "my token", AccountToken::InOsStore)),
+        };
+        let logged_out = StoredInstance {
+            url: ONPREM.to_owned(),
+            name: Some("onprem".to_owned()),
+            default_token_lifetime: Some(0),
+            account: None,
+        };
+        let malformed_url = StoredInstance {
+            url: "not a url".to_owned(),
+            name: None,
+            default_token_lifetime: None,
+            account: Some(account(1, "n", AccountToken::Cleartext("t".to_owned()))),
+        };
+        assert_eq!(instances, [in_os_store, logged_out, malformed_url]);
     }
 
     /// GIVEN no record, or a record

@@ -135,6 +135,11 @@ if let Source::MachineOsStore { machine_id } | Source::MachineFile { machine_id 
 it cannot read separately, with the reason, for example an instance with a
 malformed URL or a `machine_credential.yaml` that cannot be used.
 
+`instances` returns the instances of `auth_config.yaml` as written, including
+those without an account. Each has its own token lifetime and its token, which
+is the clear text of the file or the fact that the OS store holds it. The OS
+store is not read.
+
 ## Errors
 
 Every operation returns a `CredentialStoreError`. It records the instance and

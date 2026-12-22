@@ -1,5 +1,5 @@
+use std::io;
 use std::path::{Path, PathBuf};
-use std::{fmt, io};
 
 use chrono::{DateTime, Utc};
 use gg_fs::locations::{Dir, Locations};
@@ -7,12 +7,12 @@ use gg_fs::{ReadOptions, Trust, WriteOptions};
 use gg_url::DashboardUrl;
 use serde::{Deserialize, Serialize};
 
-use crate::{Cause, CredentialStoreError, Location, TokenInfo, TokenType};
+use crate::{
+    AccountToken, Cause, CredentialStoreError, Location, StoredAccount, StoredInstance, TokenInfo,
+    TokenType,
+};
 
 const FILE_NAME: &str = "auth_config.yaml";
-
-/// The value of `token` in the file when the token is in the user's OS store.
-const OS_STORE_MARKER: &str = "__KEYRING__";
 
 /// The content of `auth_config.yaml`.
 #[derive(Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -51,16 +51,6 @@ pub(crate) struct Account {
     pub(crate) token_type: TokenType,
     #[serde(alias = "workspace-id")]
     pub(crate) workspace_id: u64,
-}
-
-/// Where the token of an account is.
-#[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(from = "String", into = "String")]
-pub(crate) enum AccountToken {
-    /// The token, written in the file.
-    Cleartext(String),
-    /// The token is in the user's OS store.
-    InOsStore,
 }
 
 impl AuthConfig {
@@ -141,26 +131,15 @@ impl AccountToken {
     }
 }
 
-impl From<String> for AccountToken {
-    fn from(token: String) -> Self {
-        if token == OS_STORE_MARKER { Self::InOsStore } else { Self::Cleartext(token) }
-    }
-}
-
-impl From<AccountToken> for String {
-    fn from(token: AccountToken) -> Self {
-        match token {
-            AccountToken::Cleartext(token) => token,
-            AccountToken::InOsStore => OS_STORE_MARKER.to_owned(),
-        }
-    }
-}
-
-impl fmt::Debug for AccountToken {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Cleartext(_) => f.write_str("Cleartext(<redacted>)"),
-            Self::InOsStore => f.write_str("InOsStore"),
+impl From<Instance> for StoredInstance {
+    fn from(instance: Instance) -> Self {
+        let [account] = instance.accounts;
+        Self {
+            url: instance.url,
+            name: instance.name,
+            default_token_lifetime: instance.default_token_lifetime,
+            account: account
+                .map(|account| StoredAccount { info: account.info(), token: account.token }),
         }
     }
 }
