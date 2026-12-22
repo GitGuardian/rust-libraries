@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.6.1...gitguardian-api-v0.6.2) - 2026-12-21
+
+### Added
+
+- add the request that logs one MCP activity
+
+### Fixed
+
+- leave the tool input out of the Debug of an MCP activity
+
 ## [0.6.1](https://github.com/GitGuardian/rust-libraries/compare/gitguardian-api-v0.6.0...gitguardian-api-v0.6.1) - 2026-12-17
 
 ### Added
